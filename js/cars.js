@@ -18,9 +18,9 @@ function loft(sections, power = 1) {
   cap(0, true); cap(sections.length - 1, false);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   // pierścień idzie od dołu przez +x, więc odwracamy trójkąty, gdy normalna wychodzi do środka
-  g.computeVertexNormals();
+  g.computeVertexNormals(); g.userData = { ring: n, flip: false };
   const p = g.attributes.position, q = g.attributes.normal; let s = 0; for (let i = 0; i < p.count; i++) s += p.getX(i) * q.getX(i);
-  if (s < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]; g.setIndex(idx); g.computeVertexNormals(); }
+  if (s < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]; g.setIndex(idx); g.computeVertexNormals(); g.userData.flip = true; }
   return g;
 }
 const box = (w, h, d, x, y, z, rx = 0) => new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z);
@@ -59,7 +59,7 @@ function makeTesla(env) {
     add(box(.05, .09, 2.3, .885 * s, .24, 0), black);
     for (const z of [-1.44, 1.43]) add(wheel(.395, .03, .922 * s, .36, z, 28), black);
   }
-  add(box(1.3, .13, .06, 0, .4, 2.31), black); add(box(1.5, .16, .08, 0, .43, -2.33), black); add(box(1.5, .03, .1, 0, 1.055, -2.24), paint);
+  add(box(1.3, .13, .06, 0, .4, 2.31), black).name = 'przod'; add(box(1.5, .16, .08, 0, .43, -2.33), black).name = 'tyl'; add(box(1.5, .03, .1, 0, 1.055, -2.24), paint);
   // szachownica taxi
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 32; const cx = cv.getContext('2d'); cx.fillStyle = '#f4b400'; cx.fillRect(0, 0, 512, 32); cx.fillStyle = '#111'; for (let i = 0; i < 32; i++) cx.fillRect(i * 16, (i % 2) * 16, 16, 16);
   const ct = new THREE.CanvasTexture(cv); ct.colorSpace = THREE.SRGBColorSpace;
@@ -144,10 +144,21 @@ export function makeVehicle(id, env) {
     const [tx, ty, tz, tw, th] = S.tail; add(box(tw, S.round ? .16 : th * .7 + .06, .06, tx * s, ty, tz), t.tail); const bl = s > 0 ? t.blinkL : t.blinkR; add(box(.12, .06, .06, lx * s, ly - .17, lz + .02), bl); add(box(tw * .8, .07, .06, tx * s, ty - (S.round ? .13 : .27), tz - .005), bl);
     const c = document.createElement('canvas'); c.width = 256; c.height = 32; const q = c.getContext('2d'); q.fillStyle = '#f4b400'; q.fillRect(0, 0, 256, 32); q.fillStyle = '#111'; for (let i = 0; i < 16; i++) q.fillRect(i * 16, (i % 2) * 16, 16, 16); const ct = new THREE.CanvasTexture(c); ct.colorSpace = THREE.SRGBColorSpace; const L = (S.wheels[1] - S.wheels[0]) - S.r * 2.6, m = add(new THREE.PlaneGeometry(L, .13), new THREE.MeshLambertMaterial({ map: ct })); m.rotation.y = s * Math.PI / 2; m.position.set((w0 + .004) * s, S.round ? .5 : .78, (S.wheels[0] + S.wheels[1]) / 2); m.castShadow = false;
   }
-  const back = S.body[0], front = S.body[S.body.length - 1]; add(box(back[1] * 1.9, S.bumper ? .09 : .2, .12, 0, .42, back[0] - .02), S.bumper ? chrome : dark); add(box(front[1] * 1.9, S.bumper ? .09 : .2, .14, 0, .4, front[0] - .03), S.bumper ? chrome : dark);
+  const back = S.body[0], front = S.body[S.body.length - 1]; add(box(back[1] * 1.9, S.bumper ? .09 : .2, .12, 0, .42, back[0] - .02), S.bumper ? chrome : dark).name = 'tyl'; add(box(front[1] * 1.9, S.bumper ? .09 : .2, .14, 0, .4, front[0] - .03), S.bumper ? chrome : dark).name = 'przod';
   if (S.doors) { add(box(.025, 1.75, .02, 0, 1.35, -2.69), dark); for (const s of [-1, 1]) add(box(.06, .2, .04, .12 * s, 1.2, -2.7), dark); } if (S.rear) add(box(S.rear[0], S.rear[1], .04, 0, S.rear[2], -2.78), glass);
   const side = new THREE.MeshStandardMaterial({ color: '#ffcf1f' }), k = add(new THREE.BoxGeometry(.62, .19, .2), [side, side, side, side, t.sign, t.sign]); k.position.set(0, S.sign[0], S.sign[1]);
   const pm = t.body.children.find((m) => m.geometry.parameters?.width === .52).material; for (const [y, z, r] of [[S.plate[1], S.plate[0] - .085, Math.PI], [S.plate[3], S.plate[2] + .055, 0]]) { const m = add(new THREE.PlaneGeometry(.52, .115), pm); m.position.set(0, y, z); m.rotation.y = r; }
   const wheels = []; for (const z of S.wheels) for (const s of [-1, 1]) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(S.wx * s, S.r, z); st.add(sp); g.add(st); add(wheel(S.r, .23, 0, 0, 0, 22), dark, sp); add(wheel(S.r * .62, .02, .115 * s, 0, 0, 16), id === 'klasyk' ? chrome : rim, sp); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, q = add(new THREE.BoxGeometry(.015, S.r * .42, .05), dark, sp); q.position.set(.125 * s, Math.cos(a) * S.r * .34, Math.sin(a) * S.r * .34); q.rotation.x = a; } wheels.push({ st, sp, front: z > 0, r: S.r }); }
   return { ...t, group: g, body, wheels };
+}
+
+// Laweta pomocy drogowej. Długość 8,4 m, przód = +z.
+export function makeTruck() {
+  const g = new THREE.Group(), O = '#ef7d1a', Y = '#f4b400', add = (geo, m) => { const x = new THREE.Mesh(geo, m); x.castShadow = true; g.add(x); return x; };
+  const stripes = Array.from({ length: 9 }, (_, i) => [-1, 1].map((s) => [box(.03, .16, .3, 1.17 * s, .98, -3.7 + i * .6), i % 2 ? '#ffffff' : '#c81e1e'])).flat();
+  add(merge([[box(.9, .26, 7.6, 0, .62, -.2), B], [box(2.3, .14, 5.7, 0, .98, -1.3), '#59636b'], ...[-1, 1].map((s) => [box(.07, .22, 5.7, 1.13 * s, 1.0, -1.3), Y]), ...stripes, [box(2.2, .08, 1.3, 0, .74, -4.5, -.32), '#59636b'], [box(2.2, 1.0, .1, 0, 1.55, 1.6), Y], [box(.5, .5, .5, 0, 1.3, 1.2), B],
+    [loft([[1.75, 1.08, .5, 1.6, 2.42, .93], [2.9, 1.1, .5, 1.6, 2.46, .93], [3.5, 1.08, .5, 1.45, 2.0, .92], [3.95, 1.04, .5, 1.2, 1.4, .92], [4.15, .96, .55, 1.0, 1.15, .9]]), O], [loft([[2.95, 1.0, 1.5, 1.72, 2.36, .9], [3.52, .99, 1.42, 1.56, 2.03, .9], [3.98, .95, 1.26, 1.32, 1.44, .9]]), G], ...[-1, 1].map((s) => [box(.03, .56, .95, 1.095 * s, 1.72, 2.45), G]), [box(2.1, .26, .14, 0, .56, 4.16), B],
+    ...wheels(.98, [-2.9, -1.9, 2.9], .45), ...[-1, 1].flatMap((s) => [[box(.34, .18, .08, .78 * s, .92, 4.13), H], [box(.3, .14, .06, .9 * s, .72, -4.02), R]])]), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const lamps = [-1, 1].map((s) => add(new THREE.CylinderGeometry(.13, .15, .2, 12).translate(.6 * s, 2.56, 2.3), new THREE.MeshStandardMaterial({ color: '#ff9a1f', emissive: '#ff8a00', emissiveIntensity: .3 })));
+  return { group: g, lamps, len: 8.4 };
 }

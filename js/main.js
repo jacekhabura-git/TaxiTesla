@@ -5,7 +5,8 @@ import { buildWorld } from './world.js';
 import { Sky } from './sky.js';
 import { Traffic } from './traffic.js';
 import { Player } from './player.js';
-import { makeVehicle, VEHICLES, PAINTS, merge } from './cars.js';
+import { makeVehicle, makeTruck, VEHICLES, PAINTS, merge } from './cars.js';
+import { Wreck, Smoke } from './damage.js';
 import { STATIONS } from './radio.js';
 import { autopilot, nearestIdx } from './autopilot.js';
 import { STORIES, makeOffers, settle } from './missions.js';
@@ -17,9 +18,9 @@ const touch = matchMedia('(pointer: coarse)').matches || new URLSearchParams(loc
 document.documentElement.classList.toggle('is-touch', touch);
 
 // --- zapis -------------------------------------------------------------------
-const KEY = 'taxi-krakow-1', fresh = () => ({ money: 0, rates: [], done: [], visited: [], rides: 0, paint: 'Biała perła', up: {}, radio: 0, sound: true, car: 'tesla', cars: ['tesla', 'van'], low: false, best: 0, all: false });
+const KEY = 'taxi-krakow-1', fresh = () => ({ money: 0, rates: [], done: [], visited: [], rides: 0, paint: 'Biała perła', up: {}, radio: 0, sound: true, car: 'tesla', cars: ['tesla', 'van'], low: false, best: 0, all: false, costs: true, dmg: {} });
 let save = fresh(); try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* brak dostępu do pamięci przeglądarki */ }
-save.radio = STATIONS[save.radio] ? +save.radio : 0; if (!VEHICLES[save.car]) save.car = 'tesla';
+save.radio = STATIONS[save.radio] ? +save.radio : 0; if (!VEHICLES[save.car]) save.car = 'tesla'; if (!save.dmg || typeof save.dmg !== 'object') save.dmg = {};
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* gramy bez zapisu */ } };
 const rating = () => (save.rates.length ? save.rates.slice(-30).reduce((a, b) => a + b, 0) / Math.min(30, save.rates.length) : 5);
 
@@ -41,7 +42,16 @@ const shade = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4).rotateX(-Math.PI 
 const beam = new THREE.SpotLight('#eaf1ff', 0, 75, .5, .65, 1.1); beam.position.set(0, 1.1, 1.8); beam.target.position.set(0, -.6, 16);
 const vehicle = (id) => garage[id] || (garage[id] = makeVehicle(id, scene.environment));
 function applyUp() { const { base, comfort, use, h: h2, ...body } = VEHICLES[save.car].phys; car.paint.color.set(PAINTS[save.paint] || '#fff'); Object.assign(P, body, { h2 }); P.power = base * (save.up.motor ? 1.35 : 1); P.cap = (save.up.battery ? 1.7 : 1) / use; P.comfortK = comfort * (save.up.susp ? .6 : 1); }
-function useCar(id) { if (car) scene.remove(car.group); save.car = id; car = vehicle(id); const p = VEHICLES[id].phys; shade.scale.set(p.hw / .95, 1, p.len / 4.7); beam.position.z = p.len / 2 - .5; car.group.add(shade, beam, beam.target); scene.add(car.group); applyUp(); }
+// każdy pojazd pamięta swoje uszkodzenia: d = procent, hits = wgniecenia
+const dmg = (id = save.car) => save.dmg[id] || (save.dmg[id] = { d: 0, hits: [] }), wrecks = {}, smoke = new Smoke(scene);
+const wreck = (id = save.car) => { if (wrecks[id]) return wrecks[id]; const w = wrecks[id] = new Wreck(vehicle(id)); for (const h of dmg(id).hits) w.dent(h); w.level(dmg(id).d); return w; };
+function hurt(d, c, v) { // d = ile procent, c = miejsce uderzenia w świecie
+  P.damage = clamp(P.damage + d, 0, 100); const D = dmg(); D.d = P.damage; const cs = Math.cos(P.h), sn = Math.sin(P.h), dx = c.x - P.x, dz = c.z - P.z, r = (n) => Math.round(n * 1000) / 1000;
+  const h = [r(clamp(dx * cs - dz * sn, -P.hw, P.hw)), r(.5 + Math.random() * .3), r(clamp(dx * sn + dz * cs, -P.len / 2, P.len / 2)), r(c.nx * cs - c.nz * sn), r(c.nx * sn + c.nz * cs), r(clamp(.03 + v * .017, .05, .3))], w = wreck();
+  D.hits.push(h); if (D.hits.length > 30) D.hits.shift(); w.dent(h); w.level(P.damage); P.pull = clamp(P.pull - Math.sign(h[0]) * .4, -1, 1); smoke.burst(c.x, .7, c.z, P.vx, P.vz, Math.min(12, 2 + v | 0), PAINTS[save.paint] || '#fff'); store();
+}
+function repair() { P.damage = 0; P.pull = 0; save.dmg[save.car] = { d: 0, hits: [] }; wrecks[save.car]?.reset(); store(); }
+function useCar(id) { if (car) scene.remove(car.group); save.car = id; car = vehicle(id); P.damage = +dmg().d || 0; P.pull = clamp(dmg().hits.reduce((a, h) => a - Math.sign(h[0]) * .4, 0), -1, 1); if (P.damage) wreck(); const p = VEHICLES[id].phys; shade.scale.set(p.hw / .95, 1, p.len / 4.7); beam.position.z = p.len / 2 - .5; car.group.add(shade, beam, beam.target); scene.add(car.group); applyUp(); }
 useCar(save.car);
 
 // znacznik celu i pasażer
@@ -97,15 +107,17 @@ $('bok').onclick = () => { close('bill'); endJob(); };
 
 const jolt = (n, why) => { if (G.phase !== 'ride') return; G.comfort = clamp(G.comfort - n * P.comfortK, 0, 100); if (why) say(G.job.name, why, 3); };
 let hitCool = 0, pedCool = 0;
-function onHit(kind, v) {
-  if (kind === 'ped') { if (pedCool > 0) return; pedCool = 3; P.vx *= .3; P.vz *= .3; pay(-150); save.rates.push(1); store(); audio.bad(); toast('Pieszy musiał uskoczyć! Mandat 150 zł', 'bad'); jolt(25, 'Proszę pana! Ostrożnie, ludzie chodzą!'); setAP(false); return; }
-  if (v < 1.4 || hitCool > 0) return; hitCool = .7; audio.thud(v); P.damage = clamp(P.damage + v * 1.1, 0, 100); jolt(v * 2.4, v > 6 ? pickOf(['Ojej! Wszystko w porządku?', 'To było blisko mojego kolana.', 'Czy to auto ma jeszcze zderzak?']) : null); if (kind === 'car' && v > 3) toast('Stłuczka! Uważaj na inne auta', 'bad'); else if (kind === 'river') toast('Dalej tylko Wisła', 'bad'); if (v > 4) setAP(false);
+const fine = (n) => { if (!save.costs) return ''; pay(-n); return ` Mandat ${n} zł`; }; // koszty można wyłączyć w pauzie
+function onHit(kind, v, other, c) {
+  if (G.tow) return;
+  if (kind === 'ped') { if (pedCool > 0) return; pedCool = 3; P.vx *= .3; P.vz *= .3; save.rates.push(1); store(); audio.bad(); toast('Pieszy musiał uskoczyć!' + fine(150), 'bad'); jolt(25, 'Proszę pana! Ostrożnie, ludzie chodzą!'); setAP(false); return; }
+  if (v < 1.4 || hitCool > 0) return; hitCool = .7; audio.thud(v); hurt(v * 1.1, c || { x: P.x + P.tx * P.len / 2, z: P.z + P.tz * P.len / 2, nx: -P.tx, nz: -P.tz }, v); jolt(v * 2.4, v > 6 ? pickOf(['Ojej! Wszystko w porządku?', 'To było blisko mojego kolana.', 'Czy to auto ma jeszcze zderzak?']) : null); if (kind === 'car' && v > 3) toast('Stłuczka! Uważaj na inne auta', 'bad'); else if (kind === 'river') toast('Dalej tylko Wisła', 'bad'); if (v > 4) setAP(false);
 }
 const pickOf = (a) => a[Math.random() * a.length | 0];
 
 // przewrócony znak albo latarnia: auto traci prędkość i się uszkadza
 function onProp(p, v) {
-  const lamp = p.kind === 'lamp', d = (lamp ? 7 : 3) + v * (lamp ? .9 : .45), k = lamp ? .5 : .82; P.vx *= k; P.vz *= k; P.damage = clamp(P.damage + d, 0, 100); audio.clang(v); jolt(d * 1.6, pickOf(['Ten znak tam stał nie bez powodu!', 'Czy my coś właśnie przewróciliśmy?', 'To chyba nie był skrót.'])); toast(`${lamp ? 'Latarnia przewrócona' : 'Znak przewrócony'}! Stan auta: ${Math.round(100 - P.damage)}%`, 'bad'); if (lamp) setAP(false);
+  if (G.tow) return; const lamp = p.kind === 'lamp', d = (lamp ? 7 : 3) + v * (lamp ? .9 : .45), k = lamp ? .5 : .82; P.vx *= k; P.vz *= k; hurt(d, { x: p.x, z: p.z, nx: -p.dx, nz: -p.dz }, v * (lamp ? .9 : .4)); audio.clang(v); jolt(d * 1.6, pickOf(['Ten znak tam stał nie bez powodu!', 'Czy my coś właśnie przewróciliśmy?', 'To chyba nie był skrót.'])); toast(`${lamp ? 'Latarnia przewrócona' : 'Znak przewrócony'}! Stan auta: ${Math.round(100 - P.damage)}%`, 'bad'); if (lamp) setAP(false);
 }
 
 function setAP(on) { if (on && !G.dest) { toast('Autopilot potrzebuje celu. Przyjmij kurs albo wybierz miejsce na mapie.'); on = false; } if (on === G.ap) return; G.ap = on; $('bAP').classList.toggle('on', on); $('bAP').setAttribute('aria-pressed', on); if (on) { audio.ok(); navigate(); } else if (G.mode === 'play') audio.tone(440, .25, .12, 'sine', 0, 300); }
@@ -116,27 +128,28 @@ function open(id) { $(id).hidden = false; for (const k in keys) keys[k] = 0; for
 function close(id) { $(id).hidden = true; }
 document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => close(b.dataset.close)));
 function renderPause() {
-  $('oSound').textContent = `Dźwięk: ${save.sound ? 'włączony' : 'wyłączony'}`; $('oRadio').textContent = `Radio: ${STATIONS[save.radio]}`; $('oQual').textContent = `Grafika: ${save.low ? 'oszczędna' : 'pełna'}`; $('oTime').textContent = `Pora dnia: ${String(Math.floor(G.hour)).padStart(2, '0')}:${String(Math.floor(G.hour % 1 * 60)).padStart(2, '0')}, przesuń o 3 godziny`; $('oTow').textContent = 'Laweta do ładowarki (80 zł)'; $('oWipe').textContent = 'Zacznij grę od nowa';
+  $('oSound').textContent = `Dźwięk: ${save.sound ? 'włączony' : 'wyłączony'}`; $('oRadio').textContent = `Radio: ${STATIONS[save.radio]}`; $('oQual').textContent = `Grafika: ${save.low ? 'oszczędna' : 'pełna'}`; $('oTime').textContent = `Pora dnia: ${String(Math.floor(G.hour)).padStart(2, '0')}:${String(Math.floor(G.hour % 1 * 60)).padStart(2, '0')}, przesuń o 3 godziny`; $('oTow').textContent = 'Laweta do ładowarki (80 zł)'; $('oWipe').textContent = 'Zacznij grę od nowa'; $('oCost').textContent = `Koszty mandatów i napraw: ${save.costs ? 'włączone' : 'wyłączone'}`; $('oTow').disabled = $('oReset').disabled = !!G.tow;
   $('stats').textContent = `Kursy: ${save.rides}. Zlecenia specjalne: ${save.done.length} z ${STORIES.length}. Miejsca: ${save.visited.length} z ${lots.length}. Najlepszy kurs: ${zl(save.best)}.`;
 }
 $('oSound').onclick = () => { save.sound = !save.sound; audio.mute(save.sound); store(); renderPause(); };
 const nextRadio = () => { save.radio = (save.radio + 1) % STATIONS.length; audio.tune(save.radio); store(); $('bRadio').classList.toggle('on', !!save.radio); }; $('bRadio').classList.toggle('on', !!save.radio);
 $('oRadio').onclick = () => { nextRadio(); renderPause(); }; const radioKey = () => { nextRadio(); toast(`Radio: ${STATIONS[save.radio]}`, '', 1.8); }; $('bRadio').onclick = radioKey;
 $('oQual').onclick = () => { save.low = !save.low; store(); quality(); renderPause(); };
+$('oCost').onclick = () => { save.costs = !save.costs; store(); renderPause(); };
 $('oTime').onclick = () => { G.hour = (G.hour + 3) % 24; renderPause(); };
 $('oReset').onclick = () => { P.resetToRoad(); navigate(); close('pause'); };
 $('oTow').onclick = () => { const c = [...world.chargers].sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; pay(-80); const l = lot[c.poi]; P.place(c.x, c.z, Math.atan2(-l.nx, -l.nz)); navigate(); close('pause'); toast(`Laweta dowiozła auto: ${c.name}`); };
 $('oWipe').onclick = (e) => { if (e.target.dataset.sure) { save = fresh(); store(); location.reload(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Na pewno? Dotknij jeszcze raz, postęp zniknie'; } };
 const SHOP = [['battery', 'Większa bateria', 'Zasięg dłuższy o 70%', 600], ['motor', 'Mocniejszy silnik', 'Szybszy start spod świateł', 800], ['susp', 'Miękkie zawieszenie', 'Pasażerowie mniej czują wstrząsy', 500]];
 function renderShop() {
-  $('shopm').textContent = zl(save.money); const fix = Math.ceil(P.damage * 3), row = (t, s, price, off, fn) => { const b = document.createElement('button'), l = document.createElement('span'), r = document.createElement('span'); l.textContent = t; if (s) l.append(Object.assign(document.createElement('small'), { textContent: s })); r.textContent = price; b.append(l, r); b.disabled = off; b.onclick = () => { fn(); applyUp(); store(); audio.cash(); renderShop(); }; return b; };
-  const swap = row('Zmień pojazd', 'Tesla, dostawczy, mikrobus i inne', 'Garaż', false, () => {}); swap.onclick = () => { close('shop'); open('cars'); }; $('shopl').replaceChildren(swap, row('Naprawa', P.damage < 1 ? 'Auto jest całe' : `Uszkodzenia ${Math.round(P.damage)}%`, zl(fix), P.damage < 1 || save.money < fix, () => { pay(-fix); P.damage = 0; }), ...SHOP.map(([k, t, s, c]) => row(t, s, save.up[k] ? 'Zamontowane' : zl(c), !!save.up[k] || save.money < c, () => { pay(-c); save.up[k] = 1; })), ...Object.keys(PAINTS).map((n) => row(`Lakier: ${n.toLowerCase()}`, '', save.paint === n ? 'Obecny' : zl(60), save.paint === n || save.money < 60, () => { pay(-60); save.paint = n; })));
+  $('shopm').textContent = zl(save.money); const fix = save.costs ? Math.ceil(P.damage * 2.5) : 0, row = (t, s, price, off, fn) => { const b = document.createElement('button'), l = document.createElement('span'), r = document.createElement('span'); l.textContent = t; if (s) l.append(Object.assign(document.createElement('small'), { textContent: s })); r.textContent = price; b.append(l, r); b.disabled = off; b.onclick = () => { fn(); applyUp(); store(); audio.cash(); renderShop(); }; return b; };
+  const swap = row('Zmień pojazd', 'Tesla, dostawczy, mikrobus i inne', 'Garaż', false, () => {}); swap.onclick = () => { close('shop'); open('cars'); }; $('shopl').replaceChildren(swap, row('Naprawa', P.damage < 1 ? 'Auto jest całe' : `Uszkodzenia ${Math.round(P.damage)}%`, fix || P.damage < 1 ? zl(fix) : 'Za darmo', P.damage < 1 || save.money < fix, () => { pay(-fix); repair(); }), ...SHOP.map(([k, t, s, c]) => row(t, s, save.up[k] ? 'Zamontowane' : zl(c), !!save.up[k] || save.money < c, () => { pay(-c); save.up[k] = 1; })), ...Object.keys(PAINTS).map((n) => row(`Lakier: ${n.toLowerCase()}`, '', save.paint === n ? 'Obecny' : zl(60), save.paint === n || save.money < 60, () => { pay(-60); save.paint = n; })));
 }
 
 // --- garaż -------------------------------------------------------------------
 const thumbs = {};
 function thumb(id) { // miniatura renderowana z prawdziwego modelu
-  const key = id + save.paint; if (thumbs[key]) return thumbs[key];
+  const key = id + save.paint + dmg(id).hits.map((h) => h[2]).join(); if (dmg(id).hits.length) wreck(id); if (thumbs[key]) return thumbs[key];
   const v = vehicle(id), S = new THREE.Scene(), C = new THREE.PerspectiveCamera(30, 1.7, .1, 60), par = v.group.parent, pos = v.group.position.clone(), rot = v.group.rotation.y, L = VEHICLES[id].phys.len; S.background = new THREE.Color('#dfe6eb'); S.environment = scene.environment;
   const sun = new THREE.DirectionalLight('#fff', 2.6); sun.position.set(4, 7, 5); S.add(sun, new THREE.HemisphereLight('#fff', '#9aa3a8', 1.6), v.group); v.group.position.set(0, 0, 0); v.group.rotation.y = 0; v.paint.color.set(PAINTS[save.paint] || '#fff'); shade.visible = beam.visible = false;
   C.position.set(L * 1.15, L * .55, L * 1.55); C.lookAt(0, .75, 0); renderer.setPixelRatio(1); renderer.setSize(510, 300, false); renderer.render(S, C); thumbs[key] = renderer.domElement.toDataURL('image/jpeg', .86);
@@ -144,7 +157,7 @@ function thumb(id) { // miniatura renderowana z prawdziwego modelu
 }
 function renderCars() {
   $('carsm').textContent = zl(save.money); $('carl').replaceChildren(...Object.entries(VEHICLES).map(([id, v]) => {
-    const own = save.cars.includes(id), cur = save.car === id, [b, im, n, d, a] = ['button', 'img', 'b', 'small', 'span'].map((t) => document.createElement(t)); im.src = thumb(id); im.alt = ''; n.textContent = v.name; d.textContent = v.desc; a.textContent = cur ? 'Tym jedziesz' : own ? 'Wybierz' : `Kup za ${zl(v.price)}`; b.className = cur ? 'cur' : ''; b.append(im, n, d, a); b.disabled = cur || (!own && save.money < v.price);
+    const own = save.cars.includes(id), cur = save.car === id, [b, im, n, d, a] = ['button', 'img', 'b', 'small', 'span'].map((t) => document.createElement(t)); im.src = thumb(id); im.alt = ''; n.textContent = v.name; d.textContent = v.desc + (dmg(id).d > 3 ? ` Stan ${Math.round(100 - dmg(id).d)}%.` : ''); a.textContent = cur ? 'Tym jedziesz' : own ? 'Wybierz' : `Kup za ${zl(v.price)}`; b.className = cur ? 'cur' : ''; b.append(im, n, d, a); b.disabled = cur || (!own && save.money < v.price);
     b.onclick = () => { if (!own) { pay(-v.price); save.cars.push(id); audio.cash(); } else audio.ok(); useCar(id); camInit = false; store(); if (G.phase === 'free') { G.offers = []; G.waitOffers = .4; } renderCars(); }; return b;
   }));
 }
@@ -183,7 +196,7 @@ function drawFull() {
   for (const q of world.chargers) { const x = X(q.x) + 10 * d, y = Z(q.z) + 10 * d; g.fillStyle = '#1b8a4c'; g.beginPath(); g.moveTo(x + 2 * d, y - 7 * d); g.lineTo(x - 5 * d, y + 1 * d); g.lineTo(x, y + 1 * d); g.lineTo(x - 2 * d, y + 7 * d); g.lineTo(x + 5 * d, y - 1 * d); g.lineTo(x, y - 1 * d); g.closePath(); g.lineWidth = 3 * d; g.strokeStyle = '#fff'; g.stroke(); g.fill(); }
   g.save(); g.translate(X(P.x), Z(P.z)); g.rotate(Math.PI - P.h); g.beginPath(); g.moveTo(0, -12 * d); g.lineTo(8 * d, 9 * d); g.lineTo(0, 4 * d); g.lineTo(-8 * d, 9 * d); g.closePath(); g.fillStyle = '#cf2027'; g.strokeStyle = '#fff'; g.lineWidth = 3 * d; g.stroke(); g.fill(); g.restore();
   const s = $('mapscroll'); s.scrollLeft = (P.x - BOUNDS.x0) * k - s.clientWidth / 2; s.scrollTop = (P.z - BOUNDS.z0) * k - s.clientHeight / 2;
-  c.onclick = (ev) => { const r = c.getBoundingClientRect(), x = (ev.clientX - r.left) / k + BOUNDS.x0, z = (ev.clientY - r.top) / k + BOUNDS.z0, l = [...lots].sort((a, b) => Math.hypot(a.stop.x - x, a.stop.z - z) - Math.hypot(b.stop.x - x, b.stop.z - z))[0]; if (Math.hypot(l.stop.x - x, l.stop.z - z) > 110) return; if (G.job) { toast('Najpierw dokończ kurs albo go anuluj'); return; } G.free = l; setDest(l); close('bigmap'); toast(`Nawigacja: ${l.name}`); };
+  c.onclick = (ev) => { const r = c.getBoundingClientRect(), x = (ev.clientX - r.left) / k + BOUNDS.x0, z = (ev.clientY - r.top) / k + BOUNDS.z0, l = [...lots].sort((a, b) => Math.hypot(a.stop.x - x, a.stop.z - z) - Math.hypot(b.stop.x - x, b.stop.z - z))[0]; if (Math.hypot(l.stop.x - x, l.stop.z - z) > 110 || G.tow) return; if (G.job) { toast('Najpierw dokończ kurs albo go anuluj'); return; } G.free = l; setDest(l); close('bigmap'); toast(`Nawigacja: ${l.name}`); };
 }
 
 // --- sterowanie ---------------------------------------------------------------
@@ -213,6 +226,7 @@ if (touch) $('keys').textContent = 'Strzałki po lewej skręcają, pedały są p
 const start = off(edges[0], edges[0].trimA + 34, edges[0].half / 2); P.place(start.x, start.z, Math.atan2(start.tx, start.tz));
 const camP = new THREE.Vector3(), camT = new THREE.Vector3(); let camInit = false;
 function moveCamera(dt) {
+  if (G.tow && G.tow.t < G.tow.out) { const [x, y, z] = G.tow.cam; camera.position.set(x, y, z); camera.lookAt(...G.tow.look); camInit = false; return; }
   if (G.mode === 'title') { G.orbit += dt * .09; const a = P.h + 2.5 + Math.sin(G.orbit) * .5, w = innerWidth > innerHeight; camera.position.set(P.x + Math.sin(a) * 7.4, 2.1, P.z + Math.cos(a) * 7.4); const s = w ? 2.4 : 0; camera.lookAt(P.x - Math.cos(a) * s, w ? 1.5 : -1.1, P.z + Math.sin(a) * s); camInit = false; return; }
   if (!drag) { G.yawT = (G.yawT || 0) - dt; if (G.yawT < 0) G.yaw *= Math.exp(-3 * dt); } if (Math.abs(G.yaw) > Math.PI) G.yaw -= Math.sign(G.yaw) * Math.PI * 2;
   const back = P.v < -2 ? 0 : 0, h = P.h + G.yaw + back, fx = Math.sin(h), fz = Math.cos(h), port = innerWidth < innerHeight;
@@ -222,14 +236,35 @@ function moveCamera(dt) {
   const T = new THREE.Vector3(P.x - fx * D, H, P.z - fz * D); if (!camInit) { camP.copy(T); camT.set(P.x, 1.2, P.z); camInit = true; }
   const k = 1 - Math.exp(-dt * 7); camP.x += P.vx * dt * .85; camP.z += P.vz * dt * .85; camP.lerp(T, k); camT.set(P.x + fx * 4.5, 1.25, P.z + fz * 4.5); camera.position.copy(camP); camera.lookAt(camT);
 }
+// --- laweta: podjeżdża, czarny ekran, wyjazd z warsztatu ---------------------------------
+const TOW_COST = 250; let truck = null;
+function startTow() {
+  const lost = G.phase === 'ride' || G.phase === 'pickup', name = G.job?.name; if (G.phase === 'ride') save.rates.push(1); setAP(false); if (G.job) endJob(); G.free = null; setDest(null); G.phase = 'tow'; G.offers = []; G.hold = 0; store();
+  if (!truck) { truck = makeTruck(); scene.add(truck.group); }
+  const n = nearest(P.x, P.z, true), e = n.e, room = (d) => (d > 0 ? n.s : e.len - n.s), d0 = roadDir(n), d = room(d0) > 26 || room(d0) >= room(-d0) ? d0 : -d0, gap = P.len / 2 + truck.len / 2 + 2.2, s1 = clamp(n.s - d * gap, 1, e.len - 1), s0 = clamp(s1 - d * 40, 1, e.len - 1);
+  const pos = (s) => { const p = off(e, s, d * e.half / 2); return { x: p.x, z: p.z, h: Math.atan2(p.tx * d, p.tz * d) }; }, a = pos(s1);
+  for (const c of traffic.cars) if (!c.dead && (Math.hypot(c.x - a.x, c.z - a.z) < 14 || Array.from({ length: 9 }, (_, i) => pos(s0 + (s1 - s0) * i / 8)).some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 7))) { c.dead = true; c.x = 0; c.z = -9999; }
+  // kamera z boku, po stronie bez ścian i drzew
+  const mx = (P.x + a.x) / 2, mz = (P.z + a.z) / 2, fx = Math.sin(a.h), fz = Math.cos(a.h); let cam = null; for (const D of [12, 9.5, 7.5]) for (const q of [1, -1]) for (const k of [5, 0, 9]) { const x = P.x + fz * q * D + fx * k, z = P.z - fx * q * D + fz * k; if (!cam && ![0, .3, .6].some((u) => world.colliders.hit(x + (mx - x) * u, z + (mz - z) * u, .5))) cam = [x, 3.4, z]; }
+  G.tow = { t: 0, out: 7.4, s0, s1, pos, cam: cam || [P.x + fx * 9, 9, P.z + fz * 9], look: [mx, 1, mz], lost }; truck.group.visible = true; audio.bad();
+  toast('Auto nie pojedzie dalej. Laweta już jedzie.', 'bad', 4.5); if (lost) say(name || 'Centrala', 'No to po kursie. Zadzwonię po inną taksówkę.', 4.5);
+}
+function towStep(dt) {
+  const T = G.tow, t0 = T.t; T.t += dt; const at2 = (x) => t0 < x && T.t >= x, F = $('fade');
+  const k = clamp(T.t / 4.6, 0, 1), q = T.pos(T.s0 + (T.s1 - T.s0) * (1 - (1 - k) ** 2)); truck.group.position.set(q.x, 0, q.z); truck.group.rotation.y = q.h; truck.lamps.forEach((l, i) => (l.material.emissiveIntensity = Math.sin(T.t * 11 + i * Math.PI) > 0 ? 4 : .2)); if (at2(4.5)) audio.beep();
+  if (at2(5.7)) { F.children[0].textContent = 'Warsztat'; F.children[1].textContent = (T.lost ? 'Kurs się nie udał. ' : '') + (save.costs ? `Laweta i naprawa: ${zl(Math.min(TOW_COST, save.money))}` : 'Laweta i naprawa za darmo'); F.classList.add('on'); }
+  if (at2(6.6)) { const l = lot.mechanik; if (save.costs) pay(-TOW_COST); repair(); applyUp(); P.battery = Math.max(P.battery, 60); truck.group.visible = false; P.place(l.fx + l.nx * 7, l.fz + l.nz * 7, Math.atan2(-l.nx, -l.nz)); P.acc = P.lat = 0; prevSig = null; audio.clang(3); }
+  if (at2(8.6)) F.classList.remove('on');
+  if (T.t > 10.6) { G.tow = null; G.phase = 'free'; G.waitOffers = .6; toast('Auto jak nowe. Szerokiej drogi!', 'good'); audio.ok(); }
+}
 let prevSig = null;
 function watchRedLight() {
   const n = P.road; if (!n) { prevSig = null; return; } const d = roadDir(n), e = n.e, node = nodes[d > 0 ? e.b : e.a], line = (d > 0 ? e.len - n.s : n.s) - (d > 0 ? e.trimB : e.trimA) - 5; if (!node.lights) { prevSig = null; return; }
-  const key = e.id + d; if (prevSig && prevSig.key === key && prevSig.line > 0 && line <= 0 && P.v > 2 && traffic.phase(node, armOf(node, e)) === 'red') { pay(-100); audio.bad(); toast('Czerwone światło! Mandat 100 zł', 'bad'); jolt(12, 'Chyba było czerwone…'); } prevSig = { key, line };
+  const key = e.id + d; if (prevSig && prevSig.key === key && prevSig.line > 0 && line <= 0 && P.v > 2 && traffic.phase(node, armOf(node, e)) === 'red') { audio.bad(); toast('Czerwone światło!' + fine(100), 'bad'); jolt(12, 'Chyba było czerwone…'); } prevSig = { key, line };
 }
 function updateGame(dt) {
   hitCool -= dt; pedCool -= dt; const man = { gas: keys.gas || tkeys.gas ? 1 : 0, brake: keys.brake || tkeys.brake ? 1 : 0, steer: (keys.right || tkeys.right ? 1 : 0) - (keys.left || tkeys.left ? 1 : 0), hand: !!keys.hand };
-  let inp = man; if (G.ap) { if (man.brake || man.steer || man.hand) setAP(false); else inp = autopilot(P, G.nav, traffic, dt); } if (G.hold > 0) inp = { gas: 0, brake: P.v > .2 ? 1 : 0, steer: 0, hand: true };
+  let inp = man; if (G.ap) { if (man.brake || man.steer || man.hand) setAP(false); else inp = autopilot(P, G.nav, traffic, dt); } if (!G.tow && P.damage >= 99.5 && G.phase !== 'bill') startTow(); if (G.tow) towStep(dt); if (G.tow) inp = G.tow.t > 8.9 ? { gas: .32, brake: 0, steer: 0 } : { gas: 0, brake: P.v > .2 ? 1 : 0, steer: 0, hand: true }; else if (G.hold > 0) inp = { gas: 0, brake: P.v > .2 ? 1 : 0, steer: 0, hand: true };
   P.paved = !P.road && lots.some((l) => { const dx = P.x - l.obb.x, dz = P.z - l.obb.z; return Math.abs(dx * l.obb.nz - dz * l.obb.nx) < l.obb.hw && Math.abs(dx * l.obb.nx + dz * l.obb.nz) < l.obb.hd; }) || Math.hypot(P.x, P.z) < 72;
   const n = Math.max(1, Math.ceil(dt / .017)); for (let i = 0; i < n; i++) P.update(dt / n, inp, world, traffic, onHit); traffic.update(dt, P); world.props.update(dt, P, onProp); watchRedLight();
   if (P.battery <= 0 && !G.last.empty) { G.last.empty = 1; toast('Bateria pusta. Dojedź powoli do ładowarki albo wezwij lawetę w pauzie.', 'bad', 5); } if (P.battery > 5) G.last.empty = 0; if (P.battery < 18 && !G.last.low) { G.last.low = 1; toast('Mało prądu. Ładowarki są zaznaczone na mapie na zielono.', '', 4); } if (P.battery > 30) G.last.low = 0;
@@ -243,7 +278,7 @@ function updateGame(dt) {
   // odkrywanie miejsc
   for (const l of lots) if (!save.visited.includes(l.id) && Math.hypot(l.stop.x - P.x, l.stop.z - P.z) < 26) { save.visited.push(l.id); pay(15); const all = save.visited.length === lots.length; if (all) pay(1000); toast(all ? 'Wszystkie miejsca odwiedzone! Premia 1000 zł' : `Nowe miejsce: ${l.name} (${save.visited.length}/${lots.length})`, 'good', all ? 6 : 2.4); }
   // ładowanie i mechanik
-  G.act = null; let label = ''; const ga = lot.garaz; const ch = world.chargers.find((c) => Math.hypot(c.x - P.x, c.z - P.z) < 8), slow = P.speed < 1;
+  G.act = null; let label = ''; if (G.tow) { $('action').hidden = true; return; } const ga = lot.garaz; const ch = world.chargers.find((c) => Math.hypot(c.x - P.x, c.z - P.z) < 8), slow = P.speed < 1;
   if (ch && slow && P.battery < 99.5) { const a = Math.min(100 - P.battery, dt * 9); P.battery += a; G.chargeSum += a * .45; if (save.money > 0) save.money = Math.max(0, save.money - a * .45); if (!G.last.ch) { G.last.ch = 1; toast(`Ładowanie: ${ch.name}`, 'good'); } } else if (G.last.ch) { G.last.ch = 0; if (G.chargeSum > .5) toast(`Naładowano za ${zl(G.chargeSum)}`); G.chargeSum = 0; store(); }
   const me = lot.mechanik.stop, mo = lot.mechanik.obb; if (slow && (Math.hypot(me.x - P.x, me.z - P.z) < 12 || Math.hypot(mo.x - P.x, mo.z - P.z) < 26) && G.phase !== 'ride') { label = touch ? 'Wjedź na serwis' : 'Wjedź na serwis (E)'; G.act = () => open('shop'); }
   if (slow && (Math.hypot(ga.stop.x - P.x, ga.stop.z - P.z) < 12 || Math.hypot(ga.obb.x - P.x, ga.obb.z - P.z) < 17) && G.phase !== 'ride') { label = touch ? 'Wjedź do garażu' : 'Wjedź do garażu (E)'; G.act = () => open('cars'); }
@@ -265,7 +300,7 @@ let nightSet = -1;
 function drawCar(dt) {
   car.group.position.set(P.x, 0, P.z); car.group.rotation.y = P.h; const b = car.body, k = 1 - Math.exp(-dt * 8); b.rotation.x += (clamp(-P.acc * .0055, -.05, .05) - b.rotation.x) * k; b.rotation.z += (clamp(P.lat * -.006, -.055, .055) - b.rotation.z) * k; b.position.y = P.road || P.paved ? 0 : Math.sin(P.odo * 2.2) * .02 * Math.min(1, P.speed / 5);
   for (const w of car.wheels) { w.sp.rotation.x += P.v * dt / (w.r || .345); if (w.front) w.st.rotation.y = -P.steer; }
-  const n = sky.night; car.head.emissiveIntensity = .5 + n * 3.5; car.tail.emissiveIntensity = P.braking ? 4 : .4 + n * .9; beam.intensity = n * 130; car.sign.emissiveIntensity = (G.phase === 'free' || G.mode === 'title' ? .35 + n * .8 : .02);
+  const n = sky.night; car.head.emissiveIntensity = .5 + n * 3.5; car.tail.emissiveIntensity = P.braking ? 4 : .4 + n * .9; beam.intensity = n * 130 * (P.damage > 60 ? .5 : 1); if (dt) smoke.update(dt, P, P.damage, n); car.sign.emissiveIntensity = (G.phase === 'free' || G.mode === 'title' ? .35 + n * .8 : .02);
   G.blink += dt; const on = G.blink % .72 < .36; let bl = 0; if (G.nav.path && G.mode === 'play') { let d = 0; for (let i = G.nav.idx; i < G.nav.path.length - 3 && d < 38; i++) { const p = G.nav.path[i], q = G.nav.path[i + 1]; d += Math.hypot(q.x - p.x, q.z - p.z); if (p.turn) { const r = G.nav.path[Math.min(G.nav.path.length - 1, i + 10)], a = Math.atan2(r.x - P.x, r.z - P.z) - P.h, w = Math.atan2(Math.sin(a), Math.cos(a)); bl = w > .3 ? -1 : w < -.3 ? 1 : 0; break; } } } if (G.hold > 0) bl = 2;
   car.blinkL.emissiveIntensity = on && (bl === -1 || bl === 2) ? 3 : 0; car.blinkR.emissiveIntensity = on && (bl === 1 || bl === 2) ? 3 : 0; if (bl && on !== G.tick) { G.tick = on; if (G.mode === 'play') audio.tick(); }
 }
@@ -285,5 +320,5 @@ $('play').onclick = () => { G.mode = 'play'; $('title').hidden = true; $('hud').
 // po publikacji nowej wersji strony wracamy w to samo miejsce
 window.claude?.hot?.snapshot?.(() => ({ x: P.x, z: P.z, h: P.h, b: P.battery, hour: G.hour }));
 const back = window.claude?.hot?.data; if (back && Number.isFinite(back.x)) { P.place(back.x, back.z, back.h); P.battery = back.b; G.hour = back.hour; }
-window.__taxi = { G, P, traffic, world, renderer, camera, scene, save, lots, lot, accept, setAP, useCar, onProp, setDest, frame, open, close, refreshOffers, navigate, riverDist, set manual(v) { manual = v; } };
+window.__taxi = { hurt, repair, dmg, G, P, traffic, world, renderer, camera, scene, save, lots, lot, accept, setAP, useCar, onProp, setDest, frame, open, close, refreshOffers, navigate, riverDist, set manual(v) { manual = v; } };
 requestAnimationFrame(loop);

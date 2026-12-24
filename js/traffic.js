@@ -154,7 +154,7 @@ export class Traffic {
       const n = Math.max(2, Math.round(c.len / 1.8)), half = c.len / 2 - c.hw;
       for (const [x, z, r] of circles()) for (let i = 0; i < n; i++) {
         const o = -half + 2 * half * i / (n - 1), qx = c.x + c.tx * o, qz = c.z + c.tz * o, dx = x - qx, dz = z - qz, d = Math.hypot(dx, dz) || .01, dep = r + c.hw - d;
-        if (dep > 0) { const nx = dx / d, nz = dz / d, heavy = c.type === 'bus' ? 1 : .7; P.x += nx * dep * heavy; P.z += nz * dep * heavy; c.x -= nx * dep * (1 - heavy); c.z -= nz * dep * (1 - heavy); const vn = (P.vx - c.tx * c.v) * nx + (P.vz - c.tz * c.v) * nz; if (vn < 0) { P.vx -= vn * nx * 1.15; P.vz -= vn * nz * 1.15; if (vn < -1.2) { c.stun = 2.2; c.ox = nx * vn * .45; c.oz = nz * vn * .45; } on('car', -vn, c); } }
+        if (dep > 0) { const nx = dx / d, nz = dz / d, heavy = c.type === 'bus' ? 1 : .7; P.x += nx * dep * heavy; P.z += nz * dep * heavy; c.x -= nx * dep * (1 - heavy); c.z -= nz * dep * (1 - heavy); const vn = (P.vx - c.tx * c.v) * nx + (P.vz - c.tz * c.v) * nz; if (vn < 0) { P.vx -= vn * nx * 1.15; P.vz -= vn * nz * 1.15; if (vn < -1.2) { c.stun = 2.2; c.ox = nx * vn * .45; c.oz = nz * vn * .45; } on('car', -vn, c, { x: x - nx * r, z: z - nz * r, nx, nz }); } }
       }
     }
     if (P.speed > 1.5) for (const p of this.peds) { if (p.dead || p.mode === 'dodge') continue; const dx = p.x - P.x, dz = p.z - P.z; if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue; const f = dx * P.tx + dz * P.tz, l = dx * -P.tz + dz * P.tx; if (Math.abs(f - .15) < P.len / 2 + .3 && Math.abs(l) < P.hw + .3) { const s = Math.sign(l) || 1; Object.assign(p, { mode: 'dodge', t: 1, dx: -P.tz * s * 4.5, dz: P.tx * s * 4.5 }); on('ped', P.speed, p); } }

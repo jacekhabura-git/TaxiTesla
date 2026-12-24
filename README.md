@@ -28,7 +28,8 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 ## Garaż, znaki i radio
 
 - W garażu (przycisk na ekranie startowym, budynek na mapie albo mechanik) wybierasz pojazd: Tesla, dostawczy, mały klasyk, rodzinny SUV lub mikrobus. Meble wożą tylko auta dostawcze, a kursy grupowe lepiej płacą w mikrobusie.
-- Znaki, tablice i latarnie przewracają się po uderzeniu i uszkadzają auto. Naprawia je mechanik lub garaż.
+- Znaki, tablice i latarnie przewracają się po uderzeniu i uszkadzają auto. Uderzenia gną blachy, tłuką lampy i szyby, auto zwalnia, dymi i ściąga na bok. Naprawia je mechanik.
+- Przy stanie 0% kurs przepada, a laweta zabiera auto do warsztatu (250 zł). Mandaty i koszty napraw można wyłączyć w pauzie.
 - Radio ma trzy stacje: relaks, techno i rock. Muzyka powstaje na żywo w przeglądarce, bez plików i licencji.
 
 ## Pliki
@@ -38,7 +39,7 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 - `js/missions.js`: zlecenia, dialogi, stawki i oceny.
 - `js/roads.js`: geometria ulic i wyznaczanie trasy.
 - `js/world.js`: składanie świata, `js/traffic.js`: ruch, światła i piesi, `js/player.js`: fizyka auta.
-- `js/cars.js`: pojazdy i ich cechy, `js/props.js`: przewracane znaki, `js/radio.js`: stacje radiowe.
+- `js/cars.js`: pojazdy i ich cechy, `js/props.js`: przewracane znaki, `js/damage.js`: uszkodzenia, `js/radio.js`: stacje radiowe.
 - `vendor/`: three.js 0.170 (MIT), `fonts/`: Barlow (OFL).
 
 ## Aplikacja na Androida
