@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 640, height: 400 } }), errors = []; p.on('pageerror', (e) => errors.push(e.stack));
   await p.goto(process.env.URL || 'http://localhost:8123/'); await p.waitForFunction(() => window.__taxi, null, { timeout: 90000 }); await p.click('#play');
-  let bad = 0; const n = +(process.argv[2] || 24), skip = +(process.argv[3] || 0); await p.evaluate((k) => { for (let i = 0; i < k; i++) __taxi.save.done.push(i); }, skip);
+  let bad = 0; const n = +(process.argv[2] || 24), skip = +(process.argv[3] || 0); await p.evaluate((k) => { for (let i = 0; i < k; i++) __taxi.save.done.push(i); }, skip); if (process.argv[4]) await p.evaluate((c) => __taxi.useCar(c), process.argv[4]);
   for (let i = 0; i < n; i++) {
     const r = await p.evaluate(() => {
       const t = __taxi, { G, P, save } = t; t.manual = true; let T = 0; const step = () => { t.frame(.05, false); T += .05; };

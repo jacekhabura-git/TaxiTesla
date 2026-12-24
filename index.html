@@ -19,6 +19,7 @@
       <div class="gears"><i data-g="P">P</i><i data-g="R">R</i><i data-g="N">N</i><i data-g="D">D</i></div>
       <div class="bat"><div><em id="batf"></em></div><span id="batt">100%</span></div>
       <div id="street">ul. Basztowa</div>
+      <div id="cond" hidden></div>
     </div>
     <div id="lim">50</div>
   </section>
@@ -41,6 +42,7 @@
   <div id="tools">
     <button id="bAP" title="Autopilot (F)">Autopilot</button>
     <button id="bCam" title="Kamera (C)" aria-label="Kamera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
+    <button id="bRadio" title="Radio (R)" aria-label="Radio, zmień stację"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></button>
     <button id="bPause" title="Pauza (Esc)" aria-label="Pauza"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   </div>
   <div id="say" role="status" aria-live="polite"></div>
@@ -58,8 +60,8 @@
     <h1><span>Taxi Teslą</span> po Krakowie</h1>
     <p>Wieziesz ludzi od Rynku przez Bronowice i Zabierzów aż do Rudawy. Prąd w baterii, pasażer z tyłu, światła przed tobą.</p>
     <div class="paints" id="paints" role="group" aria-label="Kolor auta"></div>
-    <button id="play" class="big" disabled>Wczytuję miasto…</button>
-    <p class="keys" id="keys">Strzałki lub WASD: jazda. Spacja: ręczny. F: autopilot. M: mapa. C: kamera. H: klakson.</p>
+    <div class="start"><button id="play" class="big" disabled>Wczytuję miasto…</button><button id="gTitle" class="big alt">Garaż</button></div>
+    <p class="keys" id="keys">Strzałki lub WASD: jazda. Spacja: ręczny. F: autopilot. M: mapa. C: kamera. H: klakson. R: radio.</p>
   </div>
 </div>
 
@@ -79,6 +81,10 @@
 
 <div id="shop" class="screen" hidden>
   <div class="sheet"><header><h2>Mechanik</h2><span id="shopm"></span><button class="x" data-close="shop">Wyjedź</button></header><div class="opts" id="shopl"></div></div>
+</div>
+
+<div id="cars" class="screen" hidden>
+  <div class="sheet mid"><header><h2>Garaż</h2><span id="carsm"></span><button class="x" data-close="cars">Gotowe</button></header><div id="carl"></div></div>
 </div>
 
 <div id="bill" class="screen" hidden><div class="sheet receipt"><h2 id="bstars"></h2><p id="btext"></p><dl id="brows"></dl><button class="big" id="bok">Jedziemy dalej</button></div></div>

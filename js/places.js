@@ -185,6 +185,12 @@ export function buildPlace(p, k) {
       sign(0, 6.4, 18.5, 18, 1.9, 'AUTO SERWIS', { bg: '#f2b61b', fg: '#20242a' }); for (let i = 0; i < 4; i++) for (const y of [0, .5, 1]) b.lathe('flat', -15.5, 13 + i * 1.6, [[.7, y], [.7, y + .4], [.3, y + .4]], '#1d1f21', 10);
       pylon(w / 2 - 4, 4, 8, 'MECHANIK', { bg: '#f2b61b', fg: '#20242a' }, 8, 2.4);
     },
+    garage() {
+      lot('#96999c');
+      box('hall', 0, 21, 31, 7, 15, '#e3e6e8', { topCol: '#5d666d' }); band(0, 21, 31, 15, 5.9, 1.2, '#f7bd15');
+      for (const x of [-10, 0, 10]) { b.box('flat', x, 13.4, 7.6, 4.5, .3, x === 10 ? '#1b2126' : '#39464f'); if (x !== 10) for (let i = 1; i < 5; i++) b.box('flat', x, 13.2, 7.4, .07, .16, '#55646e', { y: i * .88 }); }
+      sign(0, 6.5, 13, 13, 1.7, 'GARAŻ TAXI', { bg: '#1b2126', fg: '#f7bd15' }); for (let i = 0; i < 12; i++) b.flat('mark', -12 + i * 2, 1, -11 + i * 2, 1.5, i % 2 ? '#f7bd15' : '#22282d');
+    },
     school() {
       lot('#9ab377', 'patch'); b.flat('paving', -w / 2, -2, w / 2, 16, '#a7a39b'); rows(7, .4);
       box('house', 8, 32, 48, 6, 13, '#f3dfa8', { top: null, tile: 12 }); b.hip(8, 32, 49.6, 4.6, 14.6, 6, '#a8412c', 18);

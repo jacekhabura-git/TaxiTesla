@@ -123,6 +123,7 @@ export const POIS = [
   { id: 'm1', name: 'Galeria M1', area: 'al. Pokoju', e: 'E2-E3', t: .5, side: -1, w: 130, d: 92, kind: 'm1', color: '#d22630', charger: 1 },
   { id: 'bloki', name: 'Bloki w Czyżynach', area: 'al. Jana Pawła II', e: 'E4-E5', t: .5, side: 1, w: 120, d: 70, kind: 'blocks', color: '#5e7486' },
   { id: 'dworzec', name: 'Dworzec Główny', area: 'ul. Lubicz', e: 'P2-MG', t: .52, side: -1, w: 74, d: 40, kind: 'station', color: '#9a6b2f' },
+  { id: 'garaz', name: 'Garaż', area: 'ul. Lubicz', e: 'P2-MG', t: .3, side: 1, w: 34, d: 30, kind: 'garage', color: '#2b3a47' },
   { id: 'rynek', name: 'Rynek Główny', area: 'Stare Miasto', e: 'P1-P2', t: .5, side: 1, w: 0, d: 0, kind: 'none', color: '#b8862b' },
   { id: 'wawel', name: 'Wawel', area: 'nad Wisłą', e: 'A3-ST', t: .5, side: -1, w: 0, d: 0, kind: 'none', color: '#a4462f' },
   { id: 'kopiec', name: 'Kopiec Kościuszki', area: 'Zwierzyniec', e: 'B2-B3', t: .42, side: 1, w: 0, d: 0, kind: 'none', color: '#4c8a3a' },

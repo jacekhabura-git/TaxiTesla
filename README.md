@@ -21,9 +21,15 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 | Hamulec ręczny | spacja | brak |
 | Autopilot | F | przycisk |
 | Mapa i nawigacja | M | dotknięcie minimapy |
-| Kamera, klakson, radio | C, H, R | przyciski, radio w pauzie |
+| Kamera, klakson, radio | C, H, R | przyciski |
 | Zlecenia | 1, 2, 3 | dotknięcie |
 | Pauza | Esc | przycisk |
+
+## Garaż, znaki i radio
+
+- W garażu (przycisk na ekranie startowym, budynek na mapie albo mechanik) wybierasz pojazd: Tesla, dostawczy, mały klasyk, rodzinny SUV lub mikrobus. Meble wożą tylko auta dostawcze, a kursy grupowe lepiej płacą w mikrobusie.
+- Znaki, tablice i latarnie przewracają się po uderzeniu i uszkadzają auto. Naprawia je mechanik lub garaż.
+- Radio ma dwie stacje: relaks i techno. Muzyka powstaje na żywo w przeglądarce, bez plików i licencji.
 
 ## Pliki
 
@@ -32,13 +38,14 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 - `js/missions.js`: zlecenia, dialogi, stawki i oceny.
 - `js/roads.js`: geometria ulic i wyznaczanie trasy.
 - `js/world.js`: składanie świata, `js/traffic.js`: ruch, światła i piesi, `js/player.js`: fizyka auta.
+- `js/cars.js`: pojazdy i ich cechy, `js/props.js`: przewracane znaki, `js/radio.js`: stacje radiowe.
 - `vendor/`: three.js 0.170 (MIT), `fonts/`: Barlow (OFL).
 
 ## Testy
 
 ```
 npm test                                             # mapa: ulice, działki, trasy
-python3 -m http.server 8123 & node tests/autopilot.cjs 5   # autopilot wozi pasażerów (wymaga Playwrighta)
+python3 -m http.server 8123 & node tests/autopilot.cjs 5 0 van   # autopilot wozi pasażerów (wymaga Playwrighta)
 ```
 
 Nazwy sklepów i marek należą do ich właścicieli. Gra jest nieoficjalna, a szyldy są uproszczone.

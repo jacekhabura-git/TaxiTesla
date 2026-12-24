@@ -40,7 +40,7 @@ export function merge(parts) {
 
 export const PAINTS = { 'Biała perła': '#f4f5f6', 'Czerwona': '#b5121b', 'Granatowa': '#17305c', 'Grafit': '#3b3f45', 'Czarna': '#0e1012', 'Żółta taxi': '#f4b400' };
 
-export function makeTesla(env) {
+function makeTesla(env) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const paint = new THREE.MeshPhysicalMaterial({ color: '#f4f5f6', metalness: .25, roughness: .34, clearcoat: 1, clearcoatRoughness: .06, envMap: env, envMapIntensity: .9 });
   const glass = new THREE.MeshPhysicalMaterial({ color: '#0b0f13', metalness: .2, roughness: .06, clearcoat: 1, envMap: env, envMapIntensity: 1.3 });
@@ -89,7 +89,7 @@ export function makeTesla(env) {
     for (let i = 0; i < 5; i++) { const s = add(new THREE.BoxGeometry(.015, .2, .045), tyre, sp); const a = i / 5 * Math.PI * 2; s.position.set(o + Math.sign(x) * .012, Math.cos(a) * .13, Math.sin(a) * .13); s.rotation.x = a; }
     wheels.push({ st, sp, front: z > 0 });
   }
-  return { group: g, body, wheels, paint, head, tail, blinkL, blinkR, sign: face };
+  return { group: g, body, wheels, paint, head, tail, blinkL, blinkR, sign: face, mats: [glass, rim] };
 }
 
 // Pojazdy w ruchu: jeden zlany model na typ, kolor nadwozia z instancji
@@ -115,3 +115,39 @@ export const TYPES = {
     ...wheels(1.16, [-3.3, 3.7], .48), ...lights(.95, .75, 5.66, .95, -5.66)]) },
 };
 export const CAR_COLORS = ['#e9eaec', '#c8ccd0', '#7d8388', '#2b2f33', '#8f1f24', '#23456f', '#2f5e47', '#b98a3a', '#dfe3e6', '#5b7f9b'];
+
+// Pojazdy do wyboru w garażu. need: cargo = kursy z meblami, group = kursy grupowe.
+export const VEHICLES = {
+  tesla: { name: 'Tesla', desc: 'Szybka i cicha. Do zwykłych kursów.', price: 0, phys: { len: 4.7, hw: .95, wb: 2.85, top: 44, base: 1, comfort: 1, use: 1, h: 1.45 } },
+  van: { name: 'Dostawczy', desc: 'Mieści szafy i kanapy. Kursy z meblami.', price: 0, cargo: 1, phys: { len: 5.4, hw: 1.02, wb: 3.45, top: 34, base: .78, comfort: 1.1, use: 1.25, h: 2.4 } },
+  klasyk: { name: 'Mały klasyk', desc: 'Wolny, ale napiwki większe o połowę.', price: 300, tip: 1.5, phys: { len: 3.1, hw: .72, wb: 1.9, top: 27, base: .62, comfort: 1.25, use: .7, h: 1.35 } },
+  suv: { name: 'Rodzinny SUV', desc: 'Miękki. Pasażerowie mniej czują dziury i hamowanie.', price: 600, phys: { len: 4.6, hw: .98, wb: 2.8, top: 42, base: 1.05, comfort: .6, use: 1.15, h: 1.75 } },
+  bus: { name: 'Mikrobus', desc: 'Osiem miejsc. Kursy grupowe płacą więcej.', price: 900, group: 1, phys: { len: 5.6, hw: 1.03, wb: 3.5, top: 36, base: .85, comfort: .95, use: 1.3, h: 2.35 } },
+};
+const SPEC = {
+  van: { body: [[-2.68, .98, .4, 1.6, 2.32, .92], [-2.56, 1.01, .32, 1.72, 2.38, .92], [.85, 1.01, .3, 1.72, 2.38, .92], [1.35, .98, .3, 1.5, 2.12, .88], [2.0, .96, .32, 1.02, 1.25, .86], [2.45, .9, .36, .88, 1.05, .84], [2.68, .76, .42, .74, .82, .82]], glass: [[1.12, .9, 1.35, 1.7, 2.2, .85], [1.5, .885, 1.3, 1.55, 2.0, .85], [2.14, .83, 1.12, 1.2, 1.28, .85]], side: [[.5, 1.55, .85, .95]], wheels: [-1.7, 1.75], r: .37, wx: .9, lamp: [.72, .85, 2.52, .82, .5], tail: [.86, 1.15, -2.67, .16, .5], sign: [2.5, .55], plate: [-2.7, .62, 2.69, .5], doors: 1 },
+  bus: { body: [[-2.78, .98, .4, 1.5, 2.26, .9], [-2.66, 1.02, .32, 1.62, 2.33, .9], [1.2, 1.02, .3, 1.62, 2.33, .9], [1.7, .99, .3, 1.4, 2.0, .87], [2.25, .96, .32, 1.0, 1.2, .86], [2.6, .88, .36, .84, .98, .84], [2.8, .74, .42, .7, .78, .82]], glass: [[1.4, .91, 1.32, 1.65, 2.16, .85], [1.78, .89, 1.28, 1.5, 1.94, .85], [2.36, .83, 1.08, 1.16, 1.23, .85]], side: [[.62, 1.52, 1.0, .95], [.62, 1.52, .0, .9], [.62, 1.52, -1.0, .95], [.62, 1.52, -2.0, .9]], rear: [1.5, .62, 1.55], wheels: [-1.75, 1.8], r: .37, wx: .91, lamp: [.7, .82, 2.64, .8, .5], tail: [.88, 1.05, -2.77, .16, .5], sign: [2.45, .7], plate: [-2.8, .62, 2.81, .5] },
+  suv: { body: [[-2.28, .86, .5, .95, 1.12, .87], [-2.16, .94, .38, 1.0, 1.18, .87], [0, .97, .3, .98, 1.14, .87], [1.1, .97, .3, .95, 1.12, .85], [2.0, .93, .36, .9, 1.02, .83], [2.28, .78, .44, .78, .86, .8]], glass: [[-2.2, .74, 1.05, 1.25, 1.42, .84], [-1.8, .82, 1.05, 1.35, 1.7, .82], [-.1, .83, 1.05, 1.35, 1.76, .82], [.5, .81, 1.05, 1.25, 1.56, .82], [1.25, .77, 1.02, 1.1, 1.15, .82]], roof: [1.06, 1.75, -.9, 1.9], wheels: [-1.38, 1.42], r: .39, wx: .86, lamp: [.7, .86, 2.19, .8, .36], tail: [.68, 1.0, -2.27, .4, .1], sign: [1.87, -.5], plate: [-2.3, .72, 2.3, .55] },
+  klasyk: { body: [[-1.54, .58, .36, .68, .84, .82], [-1.42, .67, .27, .72, .9, .82], [-.8, .7, .2, .74, .88, .84], [.5, .7, .2, .73, .86, .84], [1.2, .67, .25, .66, .78, .82], [1.54, .54, .34, .56, .64, .8]], glass: [[-1.32, .52, .8, .86, .92, .82], [-.92, .6, .8, .98, 1.26, .82], [-.2, .615, .8, 1.0, 1.32, .84], [.28, .6, .8, .96, 1.24, .82], [.74, .56, .78, .83, .88, .82]], roof: [.8, 1.31, -.42, .95], wheels: [-.93, .97], r: .27, wx: .6, lamp: [.46, .58, 1.46, .2, .2], tail: [.52, .66, -1.52, .13, .2], sign: [1.43, -.3], plate: [-1.56, .5, 1.56, .36], bumper: 1, round: 1 },
+};
+export function makeVehicle(id, env) {
+  if (id === 'tesla') return makeTesla(env);
+  const t = makeTesla(env), S = SPEC[id], g = new THREE.Group(), body = new THREE.Group(), glass = t.mats[0], rim = t.mats[1], dark = new THREE.MeshStandardMaterial({ color: '#15171a', roughness: .8 }), chrome = new THREE.MeshStandardMaterial({ color: '#c9ced2', metalness: .8, roughness: .25, envMap: env }); g.add(body);
+  const add = (geo, m, to = body) => { const x = new THREE.Mesh(geo, m); x.castShadow = true; to.add(x); return x; };
+  add(loft(S.body), t.paint); add(loft(S.glass), glass); if (S.roof) add(box(S.roof[0], .05, S.roof[3], 0, S.roof[1], S.roof[2]), t.paint);
+  const w0 = Math.max(...S.body.map((q) => q[1]));
+  for (const s of [-1, 1]) {
+    for (const [h, y, z, l] of S.side || []) add(box(.03, h, l, (w0 - .01) * s, y, z), glass);
+    for (const z of S.wheels) add(wheel(S.r * 1.14, .03, (w0 - .005) * s, S.r * 1.03, z, 24), dark);
+    add(new THREE.SphereGeometry(.13, 10, 8).scale(.7, id === 'van' || id === 'bus' ? 1.3 : .7, .6).translate((w0 + .1) * s, S.glass[S.glass.length - 1][3] + .12, S.glass[S.glass.length - 1][0] - .45), id === 'klasyk' ? chrome : dark);
+    const [lx, ly, lz, lw, tilt] = S.lamp; if (S.round) add(new THREE.CylinderGeometry(.12, .12, .1, 18).rotateX(Math.PI / 2).translate(lx * s, ly, lz), t.head); else { const h = add(box(lw * .45, .15, .12, 0, 0, 0), t.head); h.position.set(lx * s, ly, lz); h.rotation.y = s * tilt; }
+    const [tx, ty, tz, tw, th] = S.tail; add(box(tw, S.round ? .16 : th * .7 + .06, .06, tx * s, ty, tz), t.tail); const bl = s > 0 ? t.blinkL : t.blinkR; add(box(.12, .06, .06, lx * s, ly - .17, lz + .02), bl); add(box(tw * .8, .07, .06, tx * s, ty - (S.round ? .13 : .27), tz - .005), bl);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 32; const q = c.getContext('2d'); q.fillStyle = '#f4b400'; q.fillRect(0, 0, 256, 32); q.fillStyle = '#111'; for (let i = 0; i < 16; i++) q.fillRect(i * 16, (i % 2) * 16, 16, 16); const ct = new THREE.CanvasTexture(c); ct.colorSpace = THREE.SRGBColorSpace; const L = (S.wheels[1] - S.wheels[0]) - S.r * 2.6, m = add(new THREE.PlaneGeometry(L, .13), new THREE.MeshLambertMaterial({ map: ct })); m.rotation.y = s * Math.PI / 2; m.position.set((w0 + .004) * s, S.round ? .5 : .78, (S.wheels[0] + S.wheels[1]) / 2); m.castShadow = false;
+  }
+  const back = S.body[0], front = S.body[S.body.length - 1]; add(box(back[1] * 1.9, S.bumper ? .09 : .2, .12, 0, .42, back[0] - .02), S.bumper ? chrome : dark); add(box(front[1] * 1.9, S.bumper ? .09 : .2, .14, 0, .4, front[0] - .03), S.bumper ? chrome : dark);
+  if (S.doors) { add(box(.025, 1.75, .02, 0, 1.35, -2.69), dark); for (const s of [-1, 1]) add(box(.06, .2, .04, .12 * s, 1.2, -2.7), dark); } if (S.rear) add(box(S.rear[0], S.rear[1], .04, 0, S.rear[2], -2.78), glass);
+  const side = new THREE.MeshStandardMaterial({ color: '#ffcf1f' }), k = add(new THREE.BoxGeometry(.62, .19, .2), [side, side, side, side, t.sign, t.sign]); k.position.set(0, S.sign[0], S.sign[1]);
+  const pm = t.body.children.find((m) => m.geometry.parameters?.width === .52).material; for (const [y, z, r] of [[S.plate[1], S.plate[0] - .085, Math.PI], [S.plate[3], S.plate[2] + .055, 0]]) { const m = add(new THREE.PlaneGeometry(.52, .115), pm); m.position.set(0, y, z); m.rotation.y = r; }
+  const wheels = []; for (const z of S.wheels) for (const s of [-1, 1]) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(S.wx * s, S.r, z); st.add(sp); g.add(st); add(wheel(S.r, .23, 0, 0, 0, 22), dark, sp); add(wheel(S.r * .62, .02, .115 * s, 0, 0, 16), id === 'klasyk' ? chrome : rim, sp); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, q = add(new THREE.BoxGeometry(.015, S.r * .42, .05), dark, sp); q.position.set(.125 * s, Math.cos(a) * S.r * .34, Math.sin(a) * S.r * .34); q.rotation.x = a; } wheels.push({ st, sp, front: z > 0, r: S.r }); }
+  return { ...t, group: g, body, wheels };
+}

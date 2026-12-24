@@ -6,6 +6,7 @@ import { Batch } from './batch.js';
 import { makeMaterials, Signs } from './textures.js';
 import { buildPlace } from './places.js';
 import { TYPES, CAR_COLORS, merge } from './cars.js';
+import { Props, signFace } from './props.js';
 
 export class Colliders {
   constructor() { this.g = new Map(); this.cell = 40; }
@@ -33,7 +34,7 @@ export class Colliders {
 }
 
 export function buildWorld(scene, font) {
-  const mats = makeMaterials(), b = new Batch(mats), rnd = mulberry(1257), signs = new Signs(font), col = new Colliders();
+  const mats = makeMaterials(), b = new Batch(mats), rnd = mulberry(1257), signs = new Signs(font), col = new Colliders(), props = new Props(), boards = [], posts = [];
   const pick = (a) => a[rnd() * a.length | 0], lots = POIS.map(lotOf), placed = lots.filter((l) => l.w).map((l) => l.obb);
   const reserved = RESERVED.map(([x, z, hw, hd]) => ({ x, z, nx: 0, nz: 1, hw, hd }));
   const trees = [], pines = [], lamps = [], parked = [], people = [], chargers = [];
@@ -92,7 +93,7 @@ export function buildWorld(scene, font) {
     if (e.fill === 'bridge') { for (const sd of [-1, 1]) { let prev = null; for (let s = s0; s <= s1; s += 6) { const p = off(e, s, sd * (H + WALK)); if (riverDist(p.x, p.z) < 12) { if (prev) { const L = Math.hypot(p.x - prev.x, p.z - prev.z); b.frame((p.x + prev.x) / 2, (p.z + prev.z) / 2, -p.tz, p.tx); b.box('flat', 0, 0, L, .18, .22, '#3f6b8c', { y: 1 }); b.box('flat', 0, 0, .18, 1.05, .22, '#3f6b8c'); if (e.main) { const q = Math.sin(Math.max(0, Math.min(1, (s - s0 - 20) / (s1 - s0 - 40))) * Math.PI) * 11; if (q > 1) { b.box('flat', 0, 0, .22, q, .22, '#4d7a9c', { y: 1 }); b.box('flat', 0, 0, L + .4, .7, .6, '#3f6b8c', { y: q }); } } } prev = p; } } } }
   }
   // tablice
-  const boardAt = (e, s, dir, w, h, y, text, o, post = '#8b9094') => { const p = off(e, dir > 0 ? s : e.len - s, dir * (e.half + (e.walk ? 1.2 : 2) + w / 2 - .6)); b.frame(p.x, p.z, p.tx * dir, p.tz * dir); sign(0, y, 0, w, h, text, o); b.box('flat', 0, .1, w, h, .08, '#a9adb0', { y: y - h / 2 }); for (const q of [-w * .35, w * .35]) b.cyl(q, .2, .07, 0, y, post, 6); };
+  const boardAt = (e, s, dir, w, h, y, text, o, post = '#8b9094') => { const p = off(e, dir > 0 ? s : e.len - s, dir * (e.half + (e.walk ? 1.2 : 2) + w / 2 - .6)); boards.push({ x: p.x, z: p.z, yaw: Math.atan2(p.tx * dir, p.tz * dir), w, h, y, post, uv: signs.add(text, o) }); };
   for (const t of TOWNS) { const e = edgeById[t.e]; boardAt(e, t.t * e.len, t.dir, 4.4, 1.1, 2.4, t.name, { bg: '#0b7a3e', fg: '#fff', border: '#fff' }); }
   for (const t of GUIDES) { const e = edgeById[t.e]; boardAt(e, t.t * e.len, t.dir, 6.4, 1.6, 3.6, t.lines.join('/'), { bg: '#0b7a3e', fg: '#fff', lines: t.lines, border: '#fff' }); }
 
@@ -191,11 +192,18 @@ export function buildWorld(scene, font) {
       const s = e.trimA + (e.len - e.trimA - e.trimB) * (dir > 0 ? .74 : .26); if (e.crossings.some((c) => Math.abs(c.s - s) < 13)) continue;
       const p = off(e, s, dir * (e.half + 1.9)), nx = -p.tz * dir, nz = p.tx * dir; b.frame(p.x, p.z, nx, nz);
       b.box('flat', 0, .9, 5, .14, 1.7, '#2b3a47', { y: 2.35 }); b.box('glass', 0, 1.6, 5, 2, .08, '#dff0f7', { y: .3 }); for (const x of [-2.4, 2.4]) b.box('flat', x, 1.6, .1, 2.4, .1, '#2b3a47'); b.box('flat', 0, 1.2, 3, .1, .45, '#8c6b4a', { y: .5 });
-      b.cyl(3.6, -.9, .06, 0, 2.9, '#666', 6); sign(3.6, 2.9, -.98, 1.1, .8, 'MPK', { bg: '#1c5fb0', fg: '#fff', size: 100 }); sign(3.6, 2.9, -.82, 1.1, .8, 'MPK', { bg: '#1c5fb0', fg: '#fff', size: 100 }, true);
+      { const [X, , Z] = b.P(3.6, 0, -.9); posts.push({ kind: 'mpk', x: X, z: Z, yaw: Math.atan2(p.tx * dir, p.tz * dir) }); }
       col.add({ x: p.x + nx * 1.6, z: p.z + nz * 1.6, nx, nz, hw: 2.5, hd: .15 }); ribbon('mark', sub(e, s - 7, s + 7), dir * (e.half - .55) - .1, dir * (e.half - .55) + .1, '#f0c419');
       people.push([p.x + nx * .6 + p.tx, p.z + nz * .6 + p.tz, Math.atan2(-nx, -nz)]); if (rnd() < .5) people.push([p.x + nx * .5 - p.tx * 1.4, p.z + nz * .5 - p.tz * 1.4, Math.atan2(-nx, -nz) + .5]);
       stops.push({ e, dir, s: dir > 0 ? s : e.len - s, x: p.x, z: p.z });
     }
+  }
+
+  // --- znaki drogowe ------------------------------------------------------------
+  for (const e of edges) for (const dir of [1, -1]) {
+    const put = (kind, s) => { const p = off(e, dir > 0 ? s : e.len - s, dir * (e.half + (e.walk ? .95 : 1.5))); if (lamps.some((l) => Math.hypot(l[0] - p.x, l[1] - p.z) < 1.4) || posts.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 3)) return; posts.push({ kind, x: p.x, z: p.z, yaw: Math.atan2(p.tx * dir, p.tz * dir) }); };
+    const t0 = dir > 0 ? e.trimA : e.trimB; if (e.len > 110) put(String(e.limit), t0 + 15); if (e.len > 420) put(String(e.limit), e.len * .55);
+    for (const c of e.crossings) if (!c.node || !c.node.lights) { const s = (dir > 0 ? c.s : e.len - c.s) - 2.8; if (s > t0 + 2) put('cross', s); }
   }
 
   // --- drzewa -----------------------------------------------------------------
@@ -215,10 +223,11 @@ export function buildWorld(scene, font) {
   b.build(scene);
 
   // --- instancje ---------------------------------------------------------------
-  const inst = (geo, mat, list, fn, o = {}) => { // dzieli na kafelki, by działało odrzucanie niewidocznych
+  const inst = (geo, mat, list, fn, o = {}) => { const refs = new Map(); // dzieli na kafelki, by działało odrzucanie niewidocznych
     const cells = new Map(); for (const it of list) { const k = Math.floor(it[0] / 330) + '|' + Math.floor(it[1] / 330); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(it); }
     const D = new THREE.Object3D(), c = new THREE.Color();
-    for (const L of cells.values()) { const m = new THREE.InstancedMesh(geo, mat, L.length); L.forEach((it, i) => { D.rotation.set(0, 0, 0); D.scale.setScalar(1); D.position.set(it[0], 0, it[1]); const q = fn(it, D); D.updateMatrix(); m.setMatrixAt(i, D.matrix); if (q) m.setColorAt(i, c.set(q)); }); m.castShadow = o.shadow !== false; m.receiveShadow = !!o.recv; m.renderOrder = o.order || 0; m.computeBoundingSphere(); scene.add(m); }
+    for (const L of cells.values()) { const m = new THREE.InstancedMesh(geo, mat, L.length); L.forEach((it, i) => { D.rotation.set(0, 0, 0); D.scale.setScalar(1); D.position.set(it[0], 0, it[1]); const q = fn(it, D); D.updateMatrix(); m.setMatrixAt(i, D.matrix); refs.set(it, { mesh: m, i }); if (q) m.setColorAt(i, c.set(q)); }); m.castShadow = o.shadow !== false; m.receiveShadow = !!o.recv; m.renderOrder = o.order || 0; m.computeBoundingSphere(); scene.add(m); }
+    return refs;
   };
   const VC = new THREE.MeshLambertMaterial({ vertexColors: true });
   const blob = (r, y, s, x = 0, z = 0) => { const g = new THREE.IcosahedronGeometry(r, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + .13 * Math.sin(p.getX(i) * 5 + p.getY(i) * 7 + p.getZ(i) * 3); p.setXYZ(i, p.getX(i) * k + x, p.getY(i) * k * s + y, p.getZ(i) * k + z); } g.computeVertexNormals(); return g; };
@@ -227,16 +236,29 @@ export function buildWorld(scene, font) {
   inst(treeG, VC, trees, (t, D) => { D.scale.setScalar(t[2]); D.rotation.y = t[3] * 6.3; return ['#6f9c46', '#5f8f42', '#80a84c', '#578444', '#93ad4a'][t[3] * 5 | 0]; });
   inst(pineG, VC, pines, (t, D) => { D.scale.setScalar(t[2] * 1.05); D.rotation.y = t[3] * 6.3; return ['#3d6b43', '#35603d', '#46754a'][t[3] * 3 | 0]; });
   const lampG = merge([[new THREE.CylinderGeometry(.07, .11, 7, 6).translate(0, 3.5, 0), '#8a9298'], [new THREE.BoxGeometry(.09, .09, 2.2).translate(0, 7, 1), '#8a9298'], [new THREE.BoxGeometry(.3, .12, .8).translate(0, 7, 2.2), '#8a9298']]);
-  inst(lampG, VC, lamps, (l, D) => { D.rotation.y = l[2]; }, { shadow: false });
-  const bulb = new THREE.MeshBasicMaterial({ color: '#d8d8d0' }); inst(new THREE.BoxGeometry(.24, .05, .7).translate(0, 6.92, 2.2), bulb, lamps, (l, D) => { D.rotation.y = l[2]; }, { shadow: false });
+  const lampRef = inst(lampG, VC, lamps, (l, D) => { D.rotation.y = l[2]; }, { shadow: false });
+  const bulb = new THREE.MeshBasicMaterial({ color: '#d8d8d0' }); const bulbRef = inst(new THREE.BoxGeometry(.24, .05, .7).translate(0, 6.92, 2.2), bulb, lamps, (l, D) => { D.rotation.y = l[2]; }, { shadow: false });
   const pc = document.createElement('canvas'); pc.width = pc.height = 128; { const g = pc.getContext('2d'), a = g.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, 'rgba(255,214,150,1)'); a.addColorStop(.45, 'rgba(255,200,130,.42)'); a.addColorStop(1, 'rgba(255,190,120,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); }
   const pool = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
-  inst(new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2).translate(0, .02, 2.6), pool, lamps, (l, D) => { D.rotation.y = l[2]; }, { shadow: false, order: 2 });
+  const poolRef = inst(new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2).translate(0, .02, 2.6), pool, lamps, (l, D) => { D.rotation.y = l[2]; }, { shadow: false, order: 2 });
   for (const [i, t] of ['hatch', 'sedan', 'suv'].entries()) { const L = parked.filter((_, k) => k % 3 === i); if (L.length) inst(TYPES[t].geo(), VC, L, (p, D) => { D.rotation.y = p[2]; return pick(CAR_COLORS); }); }
+
+  for (const l of lamps) props.add({ kind: 'lamp', x: l[0], z: l[1], yaw: l[2], parts: [lampRef.get(l), bulbRef.get(l)], hide: [poolRef.get(l)] });
+  // znaki: wspólny słupek i osobna tarcza dla każdego rodzaju
+  const postG = merge([[new THREE.CylinderGeometry(.045, .045, 2.9, 6).translate(0, 1.45, 0), '#a7adb1']]), kinds = [...new Set(posts.map((p) => p.kind))], backs = new THREE.MeshLambertMaterial({ color: '#9aa0a4' });
+  for (const kind of kinds) {
+    const L = posts.filter((p) => p.kind === kind), round = !['mpk', 'cross'].includes(kind), face = (round ? new THREE.CircleGeometry(.42, 24) : new THREE.PlaneGeometry(.78, .78)).rotateY(Math.PI).translate(0, 2.55, -.06), ms = [[postG, VC], [face, new THREE.MeshLambertMaterial({ map: signFace(kind, font) })], [(round ? new THREE.CircleGeometry(.42, 24) : new THREE.PlaneGeometry(.78, .78)).translate(0, 2.55, -.05), kind === 'mpk' ? new THREE.MeshLambertMaterial({ map: signFace(kind, font) }) : backs]].map(([g, m]) => { const x = new THREE.InstancedMesh(g, m, L.length); x.frustumCulled = false; scene.add(x); return x; }); ms[0].castShadow = true;
+    L.forEach((p, i) => props.pose(props.add({ kind, x: p.x, z: p.z, yaw: p.yaw, parts: ms.map((mesh) => ({ mesh, i })) }), 0));
+  }
+  for (const q of boards) {
+    const g = new THREE.Group(), f = new THREE.PlaneGeometry(q.w, q.h).rotateY(Math.PI).translate(0, q.y, 0), uv = f.attributes.uv; [q.uv[3], q.uv[2], q.uv[0], q.uv[1]].forEach(([u, v], i) => uv.setXY(i, u, v)); f.setAttribute('color', new THREE.Float32BufferAttribute(new Array(12).fill(1), 3));
+    g.add(new THREE.Mesh(f, mats.sign), new THREE.Mesh(merge([[new THREE.BoxGeometry(q.w, q.h, .08).translate(0, q.y, .1), '#a9adb0'], ...[-1, 1].map((s) => [new THREE.CylinderGeometry(.07, .07, q.y, 6).translate(s * q.w * .35, q.y / 2, .2), q.post])]), VC)); g.children[1].castShadow = true; g.matrixAutoUpdate = false; scene.add(g);
+    props.pose(props.add({ kind: 'board', x: q.x, z: q.z, yaw: q.yaw, w: q.w * .42, parts: [{ obj: g }] }), 0);
+  }
 
   // --- sygnalizacja ------------------------------------------------------------
   const sig = [], poleG = merge([[new THREE.CylinderGeometry(.09, .11, 5.6, 6).translate(0, 2.8, 0), '#3d4347'], [new THREE.BoxGeometry(4.6, .11, .11).translate(2.2, 5.5, 0), '#3d4347'], [new THREE.BoxGeometry(.52, 1.5, .3).translate(4.2, 5.4, 0), '#17191b'], [new THREE.BoxGeometry(.44, 1.25, .28).translate(0, 2.9, 0), '#17191b']]);
-  for (const n of Object.values(nodes)) if (n.lights) for (const A of n.arms) { const e = A.e, atB = e.b === n.id, s = atB ? e.len - e.trimB - 5 : e.trimA + 5, dir = atB ? 1 : -1, p = off(e, s, dir * (e.half + .7)); sig.push({ n, A, x: p.x, z: p.z, yaw: Math.atan2(p.tx * dir, p.tz * dir), w: e.main ? 1.35 : 1 }); }
+  for (const n of Object.values(nodes)) if (n.lights) for (const A of n.arms) { const e = A.e, atB = e.b === n.id, s = atB ? e.len - e.trimB - 5 : e.trimA + 5, dir = atB ? 1 : -1, p = off(e, s, dir * (e.half + .7)); col.add({ x: p.x, z: p.z, r: .16 }); sig.push({ n, A, x: p.x, z: p.z, yaw: Math.atan2(p.tx * dir, p.tz * dir), w: e.main ? 1.35 : 1 }); }
   const poles = new THREE.InstancedMesh(poleG, VC, sig.length), bulbs = new THREE.InstancedMesh(new THREE.CircleGeometry(.17, 12).rotateY(Math.PI), new THREE.MeshBasicMaterial({ toneMapped: false }), sig.length * 6), D = new THREE.Object3D(), T = new THREE.Vector3(), OFFC = new THREE.Color('#23282a');
   sig.forEach((s, i) => { D.position.set(s.x, 0, s.z); D.rotation.set(0, s.yaw, 0); D.scale.set(s.w, 1, 1); D.updateMatrix(); poles.setMatrixAt(i, D.matrix); D.scale.setScalar(1);
     [[4.2 * s.w, 5.4, .43, 1.15], [0, 2.9, .36, 1]].forEach(([x, y, g, sc], q) => { for (let j = 0; j < 3; j++) { T.set(x, y + (1 - j) * g, -.17).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw); D.position.set(s.x + T.x, T.y, s.z + T.z); D.scale.setScalar(sc); D.updateMatrix(); bulbs.setMatrixAt(i * 6 + q * 3 + j, D.matrix); bulbs.setColorAt(i * 6 + q * 3 + j, OFFC); D.scale.setScalar(1); } }); });
@@ -248,5 +270,5 @@ export function buildWorld(scene, font) {
   }
   const lit = ['old', 'blok', 'house', 'office', 'glass'].map((k) => mats[k]);
   function setNight(n) { for (const m of lit) m.emissiveIntensity = n * .95; mats.lit.emissiveIntensity = n * .5; pool.opacity = n * .62; bulb.color.set(n > .3 ? '#ffe2ad' : '#d8d8d0'); mats.hill.color.setScalar(1 - n * .6); mats.sign.color.setScalar(1 - n * .08); }
-  return { lots, chargers, stops, people, colliders: col, updateSignals, setNight, dragon, stats: { trees: trees.length + pines.length, lamps: lamps.length, placed: placed.length, signs: signs.i } };
+  return { props, lots, chargers, stops, people, colliders: col, updateSignals, setNight, dragon, stats: { trees: trees.length + pines.length, lamps: lamps.length, placed: placed.length, signs: signs.i } };
 }

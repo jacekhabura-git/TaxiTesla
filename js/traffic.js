@@ -49,15 +49,18 @@ export class Traffic {
   }
   // wolna przestrzeń przed pojazdem o; zwraca odległość do przeszkody
   gap(o, P, reach) {
-    let g = reach;
-    const test = (q, len, hw, look = 0) => { const dx = q.x + q.tx * q.v * look - o.x, dz = q.z + q.tz * q.v * look - o.z, f = dx * o.tx + dz * o.tz; if (f < .5 || f > reach + 8) return; const l = Math.abs(dx * -o.tz + dz * o.tx), al = Math.abs(q.tx * o.tx + q.tz * o.tz), W = hw * al + len / 2 * (1 - al) + o.hw + .25; if (l < W) g = Math.min(g, f - (len / 2 * al + hw * (1 - al)) - o.len / 2);
+    let g = reach; const tight = o.wait > 1.5; // po chwili czekania auto przeciska się obok, zamiast stać na zielonym
+    const test = (q, len, hw, look = 0) => { const dx = q.x + q.tx * q.v * look - o.x, dz = q.z + q.tz * q.v * look - o.z, f = dx * o.tx + dz * o.tz; if (f < .5 || f > reach + 8) return; const l = Math.abs(dx * -o.tz + dz * o.tx), al = Math.abs(q.tx * o.tx + q.tz * o.tz), W = hw * al + len / 2 * (1 - al) + o.hw + (tight ? -.35 : .25); if (l < W) g = Math.min(g, f - (len / 2 * al + hw * (1 - al)) - o.len / 2);
       if (!look && al < .75 && q.v > 1.5 && o.v > 1) test(q, len, hw, .9); // tor poprzeczny: patrzymy, gdzie auto będzie za chwilę
     };
-    if (!o.ghost) for (const q of this.cars) if (q !== o && !q.dead && Math.abs(q.x - o.x) < reach + 10 && Math.abs(q.z - o.z) < reach + 10) test(q, q.len, q.hw);
-    if (P !== o) test(P, 4.7, .95);
+    if (!o.ghost) for (const q of this.cars) if (q !== o && !q.dead && !(q.v < .4 && o.mode && q.mode && (o.mode === 'turn' || q.mode === 'turn') && q.tx * o.tx + q.tz * o.tz < .5 && this.cars.indexOf(o) < this.cars.indexOf(q)) && Math.abs(q.x - o.x) < reach + 10 && Math.abs(q.z - o.z) < reach + 10) test(q, q.len, q.hw);
+    if (P !== o) test(P, P.len || 4.7, P.hw || .95);
     return g;
   }
   pedAhead(o, reach, all = false) { for (const p of this.peds) { if (p.dead || (!all && p.mode === 'walk')) continue; const dx = p.x - o.x, dz = p.z - o.z, f = dx * o.tx + dz * o.tz; if (f > 0 && f < reach && Math.abs(dx * -o.tz + dz * o.tx) < (p.mode === 'cross' ? 3.4 : all ? 1.9 : 0)) return f - o.len / 2 - 1.2; } return 1e9; }
+
+  // z bliska liczy się tylko pieszy, który jest na torze auta albo do niego dochodzi; kto już przeszedł, nie blokuje
+  blocked(x, c) { return x.wait || this.peds.some((p) => { if (p.dead || p.mode !== 'cross' || p.x0 !== x) return false; const d = (c.x - p.x) * Math.sin(p.a) + (c.z - p.z) * Math.cos(p.a); return d > -2.2 && d < 7; }); }
 
   update(dt, P) {
     this.time += dt; this.world.updateSignals(this.phase);
@@ -74,19 +77,19 @@ export class Traffic {
         const line = left - 6.6 - c.len / 2;
         if (n.lights && line > -2) { const st = this.phase(n, armOf(n, c.e)); if (st === 'red' || st === 'redyellow' || (st === 'yellow' && line > c.v * c.v / 9)) stop = Math.min(stop, line); }
         if (!n.lights || left < 30) want = Math.min(want, 5.5 + Math.max(0, left) * .32);
-        for (const x of c.e.crossings) { const d = (c.dir > 0 ? x.s : c.e.len - x.s) - c.s - c.len / 2 - 2.8; if (x.busy > 0 && d > -1.5 && d < 45) stop = Math.min(stop, d); }
+        for (const x of c.e.crossings) { const d = (c.dir > 0 ? x.s : c.e.len - x.s) - c.s - c.len / 2 - 2.8; if (x.busy > 0 && d > -1.5 && d < 45 && (d > 14 || this.blocked(x, c))) stop = Math.min(stop, d); }
         if (c.type === 'bus') for (const S of this.world.stops) if (S.e === c.e && S.dir === c.dir && c.served !== S) { const d = S.s - c.s; if (d < 1 && d > -3) { c.dwell = (c.dwell || 0) + dt; stop = 0; if (c.dwell > 4) { c.served = S; c.dwell = 0; } } else if (d > 0) stop = Math.min(stop, d); }
       } else want = Math.min(want, 6.5);
       const g = Math.min(this.gap(c, P, reach) - 2, this.pedAhead(c, reach), stop);
       const vmax = g < reach + 30 ? Math.sqrt(Math.max(0, 2 * 3.4 * Math.max(0, g))) : 99, target = Math.min(want, g < .3 ? 0 : vmax);
       c.v += Math.max(-9 * dt, Math.min(2.6 * dt, target - c.v)); if (c.v < .05) c.v = 0;
-      if (c.v < .3 && stop > 3) { c.wait += dt; if (c.wait > 7) { c.ghost = 2.5; c.wait = 0; } } else c.wait = Math.max(0, c.wait - dt * 2); if (c.ghost) c.ghost = Math.max(0, c.ghost - dt);
+      if (c.v < .3 && stop > 3) { c.wait += dt; if (c.wait > 4 && !c.beeped && Math.hypot(P.x - c.x, P.z - c.z) < 14) { c.beeped = 1; this.onBeep?.(); } if (c.wait > 5) { c.ghost = 2.5; c.wait = 2; } } else if (c.v > 3) { c.wait = 0; c.beeped = 0; } if (c.ghost) c.ghost = Math.max(0, c.ghost - dt);
       c.s += c.v * dt;
       let p;
       if (c.mode === 'road') {
         const end = c.e.len - (c.dir > 0 ? c.e.trimB : c.e.trimA);
         if (c.s >= end) {
-          const n = endNode(c.e, c.dir), opts = n.edges.filter((e) => e !== c.e), e = pick(opts), dir = e.a === n.id ? 1 : -1, lane = Math.min(c.lane, e.lanes - 1), h = { e, dir };
+          const n = endNode(c.e, c.dir), all = n.edges.filter((e) => e !== c.e), opts = all.filter((e) => { const d = e.a === n.id ? 1 : -1, s = trimStart({ e, dir: d }); return !this.cars.some((q) => q !== c && !q.dead && q.mode === 'road' && q.e === e && q.dir === d && q.v < 1.5 && q.s < s + 11); }), e = pick(opts.length ? opts : all), dir = e.a === n.id ? 1 : -1, lane = Math.min(c.lane, e.lanes - 1), h = { e, dir };
           const a = lanePos(c.e, c.dir, c.lane, end), q = lanePos(e, dir, lane, trimStart(h)); const pts = [a, ...turnCurve(a, q), q]; let L = 0; for (let i = 1; i < pts.length; i++) { L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); pts[i].l = L; } pts[0].l = 0;
           Object.assign(c, { mode: 'turn', path: pts, L, s: c.s - end, next: { e, dir, lane, s: trimStart(h) } });
         } else p = lanePos(c.e, c.dir, c.lane, c.s);
@@ -113,7 +116,9 @@ export class Traffic {
     return false;
   }
   updatePeds(dt, P) {
-    for (const e of edges) for (const x of e.crossings) x.busy = 0;
+    for (const e of edges) for (const x of e.crossings) { // po dłuższym ciągu pieszych auta dostają chwilę dla siebie
+      if (x.busy) { x.run = (x.run || 0) + dt; x.free = 0; } else { x.free = (x.free || 0) + dt; if (x.free > 6) x.run = 0; } x.busy = 0; x.wait = false;
+    }
     this.peds.forEach((p, i) => {
       if (i >= this.pedCap && (p.dead || Math.hypot(p.x - P.x, p.z - P.z) > 110)) { p.dead = true; p.x = 0; p.z = -9999; this.drawPed(i, p); return; }
       if (p.dead || Math.hypot(p.x - P.x, p.z - P.z) > 210) { p.dead = !this.placePed(p, P, this.time < 1); if (p.dead) { p.x = 0; p.z = -9999; this.drawPed(i, p); return; } }
@@ -124,11 +129,11 @@ export class Traffic {
         const q = off(e, p.s, p.side * p.lat); p.x = q.x; p.z = q.z; p.a = Math.atan2(q.tx * p.dir, q.tz * p.dir);
       } else if (p.mode === 'wait') {
         moving = false; p.t += dt; const x = p.x0; p.a = Math.atan2(x.tz * p.side, -x.tx * p.side); let go;
-        if (x.node && x.node.lights) go = this.phase(x.node, armOf(x.node, e)) === 'red' && (this.time + x.node.offset + (armOf(x.node, e).group ? CYCLE / 2 : 0)) % CYCLE < CYCLE - 6;
-        else { x.busy = 1; const near = (c) => { const dx = x.x - c.x, dz = x.z - c.z, f = dx * c.tx + dz * c.tz; return c.v > 2 && f > -2 && f < 6 + c.v * 1.7 && Math.abs(dx * -c.tz + dz * c.tx) < e.half + 1; }; go = p.t > .8 && !this.cars.some(near) && !near(P); }
-        if (go) { p.mode = 'cross'; p.y = p.side * p.lat; p.to = -p.side; }
+        if (x.node && x.node.lights) go = this.phase(x.node, armOf(x.node, e)) === 'red' && (this.time + x.node.offset + (armOf(x.node, e).group ? CYCLE / 2 : 0)) % CYCLE < 14.5;
+        else if ((x.run || 0) > 5) go = false; else { x.busy = 1; x.wait = true; const near = (c) => { const dx = x.x - c.x, dz = x.z - c.z, f = dx * c.tx + dz * c.tz; return c.v > 2 && f > -2 && f < 6 + c.v * 1.7 && Math.abs(dx * -c.tz + dz * c.tx) < e.half + 1; }; go = p.t > .8 && (p.t > 3.5 || !this.cars.some(near)) && !near(P); }
+        if (go) { p.mode = 'cross'; p.y = p.side * p.lat; p.to = -p.side; p.cv = x.node && x.node.lights ? Math.max(p.v * 1.15, p.lat * 2 / 7.5) : p.v * 1.15; }
       } else if (p.mode === 'cross') {
-        p.x0.busy = 1; p.y += p.to * p.v * 1.15 * dt; p.s += (p.x0.s - p.s) * dt * 2; const q = off(e, p.s, p.y); p.x = q.x; p.z = q.z; p.a = Math.atan2(-q.tz * p.to, q.tx * p.to);
+        p.x0.busy = 1; p.y += p.to * p.cv * dt; p.s += (p.x0.s - p.s) * dt * 2; const q = off(e, p.s, p.y); p.x = q.x; p.z = q.z; p.a = Math.atan2(-q.tz * p.to, q.tx * p.to);
         if (p.y * p.to >= p.lat) { p.side = p.to; p.mode = 'walk'; }
       } else if (p.mode === 'dodge') { p.t -= dt; p.x += p.dx * dt * Math.min(1, p.t * 2); p.z += p.dz * dt * Math.min(1, p.t * 2); moving = p.t > .3; if (p.t < -1.2) p.dead = true; }
       if (moving) p.phase += dt * p.v * 5.4; p.moving = moving; this.drawPed(i, p);
@@ -152,6 +157,6 @@ export class Traffic {
         if (dep > 0) { const nx = dx / d, nz = dz / d, heavy = c.type === 'bus' ? 1 : .7; P.x += nx * dep * heavy; P.z += nz * dep * heavy; c.x -= nx * dep * (1 - heavy); c.z -= nz * dep * (1 - heavy); const vn = (P.vx - c.tx * c.v) * nx + (P.vz - c.tz * c.v) * nz; if (vn < 0) { P.vx -= vn * nx * 1.15; P.vz -= vn * nz * 1.15; if (vn < -1.2) { c.stun = 2.2; c.ox = nx * vn * .45; c.oz = nz * vn * .45; } on('car', -vn, c); } }
       }
     }
-    if (P.speed > 1.5) for (const p of this.peds) { if (p.dead || p.mode === 'dodge') continue; const dx = p.x - P.x, dz = p.z - P.z; if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue; const f = dx * P.tx + dz * P.tz, l = dx * -P.tz + dz * P.tx; if (Math.abs(f - .3) < 2.7 && Math.abs(l) < 1.25) { const s = Math.sign(l) || 1; Object.assign(p, { mode: 'dodge', t: 1, dx: -P.tz * s * 4.5, dz: P.tx * s * 4.5 }); on('ped', P.speed, p); } }
+    if (P.speed > 1.5) for (const p of this.peds) { if (p.dead || p.mode === 'dodge') continue; const dx = p.x - P.x, dz = p.z - P.z; if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue; const f = dx * P.tx + dz * P.tz, l = dx * -P.tz + dz * P.tx; if (Math.abs(f - .15) < P.len / 2 + .3 && Math.abs(l) < P.hw + .3) { const s = Math.sign(l) || 1; Object.assign(p, { mode: 'dodge', t: 1, dx: -P.tz * s * 4.5, dz: P.tx * s * 4.5 }); on('ped', P.speed, p); } }
   }
 }
