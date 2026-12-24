@@ -19,7 +19,7 @@ document.documentElement.classList.toggle('is-touch', touch);
 // --- zapis -------------------------------------------------------------------
 const KEY = 'taxi-krakow-1', fresh = () => ({ money: 0, rates: [], done: [], visited: [], rides: 0, paint: 'Biała perła', up: {}, radio: 0, sound: true, car: 'tesla', cars: ['tesla', 'van'], low: false, best: 0, all: false });
 let save = fresh(); try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* brak dostępu do pamięci przeglądarki */ }
-save.radio = +save.radio || 0; if (!VEHICLES[save.car]) save.car = 'tesla';
+save.radio = STATIONS[save.radio] ? +save.radio : 0; if (!VEHICLES[save.car]) save.car = 'tesla';
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* gramy bez zapisu */ } };
 const rating = () => (save.rates.length ? save.rates.slice(-30).reduce((a, b) => a + b, 0) / Math.min(30, save.rates.length) : 5);
 
@@ -120,7 +120,7 @@ function renderPause() {
   $('stats').textContent = `Kursy: ${save.rides}. Zlecenia specjalne: ${save.done.length} z ${STORIES.length}. Miejsca: ${save.visited.length} z ${lots.length}. Najlepszy kurs: ${zl(save.best)}.`;
 }
 $('oSound').onclick = () => { save.sound = !save.sound; audio.mute(save.sound); store(); renderPause(); };
-const nextRadio = () => { save.radio = (save.radio + 1) % 3; audio.tune(save.radio); store(); $('bRadio').classList.toggle('on', !!save.radio); }; $('bRadio').classList.toggle('on', !!save.radio);
+const nextRadio = () => { save.radio = (save.radio + 1) % STATIONS.length; audio.tune(save.radio); store(); $('bRadio').classList.toggle('on', !!save.radio); }; $('bRadio').classList.toggle('on', !!save.radio);
 $('oRadio').onclick = () => { nextRadio(); renderPause(); }; const radioKey = () => { nextRadio(); toast(`Radio: ${STATIONS[save.radio]}`, '', 1.8); }; $('bRadio').onclick = radioKey;
 $('oQual').onclick = () => { save.low = !save.low; store(); quality(); renderPause(); };
 $('oTime').onclick = () => { G.hour = (G.hour + 3) % 24; renderPause(); };

@@ -29,7 +29,7 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 
 - W garażu (przycisk na ekranie startowym, budynek na mapie albo mechanik) wybierasz pojazd: Tesla, dostawczy, mały klasyk, rodzinny SUV lub mikrobus. Meble wożą tylko auta dostawcze, a kursy grupowe lepiej płacą w mikrobusie.
 - Znaki, tablice i latarnie przewracają się po uderzeniu i uszkadzają auto. Naprawia je mechanik lub garaż.
-- Radio ma dwie stacje: relaks i techno. Muzyka powstaje na żywo w przeglądarce, bez plików i licencji.
+- Radio ma trzy stacje: relaks, techno i rock. Muzyka powstaje na żywo w przeglądarce, bez plików i licencji.
 
 ## Pliki
 
@@ -45,7 +45,8 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 
 ```
 npm test                                             # mapa: ulice, działki, trasy
-python3 -m http.server 8123 & node tests/autopilot.cjs 5 0 van   # autopilot wozi pasażerów (wymaga Playwrighta)
+python3 -m http.server 8123 & node tests/zielone.cjs   # auta ruszają na zielonym przy 20, 60 i 120 klatkach
+node tests/autopilot.cjs 5 0 van   # autopilot wozi pasażerów (wymaga Playwrighta)
 ```
 
 Nazwy sklepów i marek należą do ich właścicieli. Gra jest nieoficjalna, a szyldy są uproszczone.

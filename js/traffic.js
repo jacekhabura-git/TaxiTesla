@@ -82,7 +82,7 @@ export class Traffic {
       } else want = Math.min(want, 6.5);
       const g = Math.min(this.gap(c, P, reach) - 2, this.pedAhead(c, reach), stop);
       const vmax = g < reach + 30 ? Math.sqrt(Math.max(0, 2 * 3.4 * Math.max(0, g))) : 99, target = Math.min(want, g < .3 ? 0 : vmax);
-      c.v += Math.max(-9 * dt, Math.min(2.6 * dt, target - c.v)); if (c.v < .05) c.v = 0;
+      c.v += Math.max(-9 * dt, Math.min(2.6 * dt, target - c.v)); if (target < .05 && c.v < .05) c.v = 0;
       if (c.v < .3 && stop > 3) { c.wait += dt; if (c.wait > 4 && !c.beeped && Math.hypot(P.x - c.x, P.z - c.z) < 14) { c.beeped = 1; this.onBeep?.(); } if (c.wait > 5) { c.ghost = 2.5; c.wait = 2; } } else if (c.v > 3) { c.wait = 0; c.beeped = 0; } if (c.ghost) c.ghost = Math.max(0, c.ghost - dt);
       c.s += c.v * dt;
       let p;
