@@ -1,0 +1,258 @@
+import * as THREE from '../vendor/three.module.min.js';
+import { nodes, edges, nearest, route, routePath, off, armOf, riverDist, river, at } from './roads.js';
+import { BOUNDS } from './map.js';
+import { buildWorld } from './world.js';
+import { Sky } from './sky.js';
+import { Traffic } from './traffic.js';
+import { Player } from './player.js';
+import { makeTesla, PAINTS, merge } from './cars.js';
+import { autopilot, nearestIdx } from './autopilot.js';
+import { STORIES, makeOffers, settle } from './missions.js';
+import { Audio } from './audio.js';
+
+const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const zl = (n) => Math.round(n).toLocaleString('pl-PL') + ' zł', num = (n, d = 1) => n.toFixed(d).replace('.', ',');
+const touch = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
+document.documentElement.classList.toggle('is-touch', touch);
+
+// --- zapis -------------------------------------------------------------------
+const KEY = 'taxi-krakow-1', fresh = () => ({ money: 0, rates: [], done: [], visited: [], rides: 0, paint: 'Biała perła', up: {}, radio: false, sound: true, low: false, best: 0, all: false });
+let save = fresh(); try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* brak dostępu do pamięci przeglądarki */ }
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* gramy bez zapisu */ } };
+const rating = () => (save.rates.length ? save.rates.slice(-30).reduce((a, b) => a + b, 0) / Math.min(30, save.rates.length) : 5);
+
+// --- scena -------------------------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = .82; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, .3, 3200);
+let ratio = Math.min(devicePixelRatio || 1, touch ? 1.6 : 2);
+const quality = () => { renderer.shadowMap.enabled = !save.low; sky.sun.castShadow = !save.low; renderer.setPixelRatio(save.low ? Math.min(1, ratio) : ratio); scene.fog.far = save.low ? 480 : 720; scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; }); resize(); };
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 70 : 58; camera.updateProjectionMatrix(); }
+
+await Promise.race([Promise.all(['800 80px "Barlow Semi Condensed"', '700 40px Barlow', '500 20px Barlow'].map((f) => document.fonts.load(f, 'AZąęśżźłó'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
+await new Promise((r) => setTimeout(r, 30));
+const sky = new Sky(scene, renderer, true), world = buildWorld(scene, '"Barlow Semi Condensed", Barlow, sans-serif');
+const traffic = new Traffic(scene, world, touch ? { cars: 24, peds: 30 } : { cars: 36, peds: 46 });
+const lots = world.lots, lot = Object.fromEntries(lots.map((l) => [l.id, l])), P = new Player(), car = makeTesla(scene.environment), audio = new Audio();
+scene.add(car.group); audio.on = save.sound; audio.radio = save.radio;
+const shade = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4).rotateX(-Math.PI / 2), (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'); g.filter = 'blur(9px)'; g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(14, 14, 36, 100); return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }); })()); shade.position.y = .015; shade.renderOrder = 1; car.group.add(shade);
+const beam = new THREE.SpotLight('#eaf1ff', 0, 75, .5, .65, 1.1); beam.position.set(0, 1.1, 1.8); beam.target.position.set(0, -.6, 16); car.group.add(beam, beam.target);
+const applyUp = () => { car.paint.color.set(PAINTS[save.paint] || '#fff'); P.power = save.up.motor ? 1.35 : 1; P.cap = save.up.battery ? 1.7 : 1; P.comfortK = save.up.susp ? .6 : 1; };
+applyUp();
+
+// znacznik celu i pasażer
+const ring = new THREE.Group(); { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), a = g.createLinearGradient(0, 64, 0, 0); a.addColorStop(0, 'rgba(255,255,255,.85)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 4, 64); const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#2f7bff', transparent: true, side: THREE.DoubleSide, depthWrite: false }); ring.add(new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 3.4, 40, 1, true).translate(0, 1.7, 0), m)); const ar = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2, 4).rotateX(Math.PI).translate(0, 7, 0), new THREE.MeshBasicMaterial({ color: '#f7bd15' })); ring.add(ar); ring.userData = { m, ar }; ring.visible = false; scene.add(ring); }
+const rider = new THREE.Group(); { const M = new THREE.MeshLambertMaterial({ vertexColors: true }); const g = merge([[new THREE.CapsuleGeometry(.21, .42, 3, 8).scale(1.1, 1, .75).translate(0, 1.14, 0), '#e2562f'], [new THREE.SphereGeometry(.14, 10, 8).translate(0, 1.66, 0), '#f0c9a8'], [new THREE.SphereGeometry(.15, 10, 6, 0, 6.3, 0, 1.5).rotateX(-.35).translate(0, 1.69, -.015), '#4a3226'], ...[-1, 1].map((s) => [new THREE.CapsuleGeometry(.085, .62, 2, 6).translate(.1 * s, .44, 0), '#2c3442']), [new THREE.CapsuleGeometry(.065, .5, 2, 6).translate(-.3, 1.1, 0), '#e2562f'], [new THREE.BoxGeometry(.34, .5, .2).translate(-.5, .26, 0), '#7a4b2a']]); const m = new THREE.Mesh(g, M); m.castShadow = true; const arm = new THREE.Mesh(merge([[new THREE.CapsuleGeometry(.065, .5, 2, 6).translate(0, .28, 0), '#e2562f'], [new THREE.SphereGeometry(.08, 6, 6).translate(0, .62, 0), '#f0c9a8']]), M); arm.position.set(.26, 1.34, 0); rider.add(m, arm); rider.userData.arm = arm; rider.visible = false; scene.add(rider); }
+// ogień smoka
+const fire = new THREE.Mesh(new THREE.ConeGeometry(.9, 4, 10).rotateZ(-Math.PI / 2).translate(0, 0, 0), new THREE.MeshBasicMaterial({ color: '#ff9a2b', transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending })); fire.position.set(...world.dragon); fire.visible = false; scene.add(fire);
+// linia trasy na jezdni
+const line = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#2f7bff', transparent: true, opacity: .78, depthWrite: false, side: THREE.DoubleSide, fog: true })); line.frustumCulled = false; line.renderOrder = 1; scene.add(line);
+
+// --- stan gry -------------------------------------------------------------------
+const G = { mode: 'title', phase: 'free', offers: [], job: null, t: 0, comfort: 100, nav: { path: null, idx: 0 }, dest: null, free: null, ap: false, cam: 0, yaw: 0, orbit: 0, hour: 9.5, hold: 0, chargeSum: 0, waitOffers: 1.5, blink: 0, last: {} };
+const keys = {}, tkeys = {};
+let toastT = 0, sayT = 0;
+function toast(t, kind = '', d = 2.8) { const e = $('toast'); e.textContent = t; e.className = 'on ' + kind; toastT = d; }
+function say(who, t, d = 5.5) { const e = $('say'); e.replaceChildren(Object.assign(document.createElement('b'), { textContent: who }), t); e.classList.add('on'); sayT = d; }
+const pay = (n) => { save.money = Math.max(0, save.money + n); store(); };
+
+const roadDir = (n) => { const p = at(n.e, n.s); return p.tx * P.tx + p.tz * P.tz >= 0 ? 1 : -1; };
+function navigate() {
+  const g = G.dest; if (!g) { G.nav = { path: null, idx: 0 }; line.visible = false; return; }
+  const n = nearest(P.x, P.z, true), r = route({ e: n.e, s: n.s }, { e: g.edge, s: g.s }, roadDir(n), G.ap ? 420 : 90), path = routePath(r); G.nav = { route: r, path, idx: nearestIdx(path, P, 0, 12)[0], len: r.len }; drawLine();
+}
+function drawLine() {
+  const { path, idx } = G.nav; if (!path) return; const pos = [], ix = [], from = Math.max(0, idx), to = Math.min(path.length, from + 70);
+  for (let i = from; i < to; i++) { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l * .55, nz = (b.x - a.x) / l * .55; pos.push(path[i].x - nx, .03, path[i].z - nz, path[i].x + nx, .03, path[i].z + nz); const k = (i - from) * 2; if (i < to - 1) ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  line.geometry.dispose(); line.geometry = new THREE.BufferGeometry(); line.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); line.geometry.setIndex(ix); line.visible = true;
+}
+function setDest(l, color) { G.dest = l; if (l) { ring.position.set(l.stop.x, 0, l.stop.z); ring.userData.m.color.set(color || '#2f7bff'); } ring.visible = !!l; navigate(); }
+const routeLen = (a, b) => route({ e: a.edge, s: a.s }, { e: b.edge, s: b.s }).len;
+
+function refreshOffers() { G.offers = makeOffers(lots, save.done, P, routeLen); renderOffers(); }
+function renderOffers() {
+  const show = G.phase === 'free' && G.offers.length > 0; $('offers').hidden = !show; if (!show) return; $('ocount').textContent = touch ? `${G.offers.length} w pobliżu` : 'klawisze 1 do 3';
+  $('olist').replaceChildren(...G.offers.map((o, i) => { const b = document.createElement('button'), n = document.createElement('b'), f = document.createElement('span'), s = document.createElement('small'); b.className = 'offer'; n.textContent = o.name; f.className = 'f'; f.textContent = zl(o.fare); s.textContent = `${lot[o.from].name} → ${lot[o.to].name}, ${num(o.dist / 1000)} km${o.rush ? ', pilne' : ''}`; b.append(n, f, s); b.onclick = () => accept(i); return b; }));
+}
+function accept(i) {
+  const o = G.offers[i]; if (!o || G.phase !== 'free') return; G.job = o; G.phase = 'pickup'; G.free = null; G.comfort = 100; G.t = 0; setDest(lot[o.from], '#f7bd15'); audio.ok(); $('offers').hidden = true; toast(`Jedź po pasażera: ${lot[o.from].name}`); foldOffers(true);
+  const s = lot[o.from], w = off(s.edge, s.s, s.side * (s.edge.half + 1.3)); rider.position.set(w.x, 0, w.z); rider.rotation.y = Math.atan2(-s.nx, -s.nz); rider.visible = true; G.wx = w; 
+}
+function cancel() { if (!G.job) return; if (G.phase === 'ride') save.rates.push(2); store(); toast(G.phase === 'ride' ? 'Kurs przerwany, ocena spadła' : 'Kurs anulowany'); endJob(); }
+function endJob() { G.job = null; G.phase = 'free'; rider.visible = false; setDest(null); G.waitOffers = 1.2; G.offers = []; }
+function finish() {
+  const o = G.job, r = settle(o, G.comfort, G.t); save.rides++; save.rates.push(r.stars); if (o.story !== undefined && !save.done.includes(o.story)) save.done.push(o.story); save.best = Math.max(save.best, o.fare + r.tip); pay(o.fare + r.tip); audio.cash();
+  $('bstars').textContent = '★'.repeat(Math.floor(r.stars)) + (r.stars % 1 ? '½' : '') + '☆'.repeat(5 - Math.ceil(r.stars)); $('btext').textContent = `${o.name}: „${o.end}”`;
+  const rows = [['Kurs', zl(o.fare)], ['Napiwek', zl(r.tip)], ['Komfort', Math.round(G.comfort) + '%'], [r.late ? 'Spóźnienie' : 'Czas', r.late ? r.late + ' s' : 'w terminie'], ['Razem', zl(o.fare + r.tip), 'sum']];
+  $('brows').replaceChildren(...rows.flatMap(([a, b, c]) => [Object.assign(document.createElement('dt'), { textContent: a, className: c || '' }), Object.assign(document.createElement('dd'), { textContent: b, className: c || '' })]));
+  G.phase = 'bill'; open('bill'); if (save.done.length === STORIES.length && !save.all) { save.all = true; toast('Wszystkie zlecenia specjalne wykonane!', 'good', 5); } store();
+}
+$('bok').onclick = () => { close('bill'); endJob(); };
+
+const jolt = (n, why) => { if (G.phase !== 'ride') return; G.comfort = clamp(G.comfort - n * P.comfortK, 0, 100); if (why) say(G.job.name, why, 3); };
+let hitCool = 0, pedCool = 0;
+function onHit(kind, v) {
+  if (kind === 'ped') { if (pedCool > 0) return; pedCool = 3; P.vx *= .3; P.vz *= .3; pay(-150); save.rates.push(1); store(); audio.bad(); toast('Pieszy musiał uskoczyć! Mandat 150 zł', 'bad'); jolt(25, 'Proszę pana! Ostrożnie, ludzie chodzą!'); setAP(false); return; }
+  if (v < 1.4 || hitCool > 0) return; hitCool = .7; audio.thud(v); P.damage = clamp(P.damage + v * 1.1, 0, 100); jolt(v * 2.4, v > 6 ? pickOf(['Ojej! Wszystko w porządku?', 'To było blisko mojego kolana.', 'Czy to auto ma jeszcze zderzak?']) : null); if (kind === 'car' && v > 3) toast('Stłuczka! Uważaj na inne auta', 'bad'); else if (kind === 'river') toast('Dalej tylko Wisła', 'bad'); if (v > 4) setAP(false);
+}
+const pickOf = (a) => a[Math.random() * a.length | 0];
+
+function setAP(on) { if (on && !G.dest) { toast('Autopilot potrzebuje celu. Przyjmij kurs albo wybierz miejsce na mapie.'); on = false; } if (on === G.ap) return; G.ap = on; $('bAP').classList.toggle('on', on); $('bAP').setAttribute('aria-pressed', on); if (on) { audio.ok(); navigate(); } else if (G.mode === 'play') audio.tone(440, .25, .12, 'sine', 0, 300); }
+
+// --- okna -------------------------------------------------------------------
+const screens = ['bigmap', 'pause', 'shop', 'bill'], anyOpen = () => screens.some((s) => !$(s).hidden);
+function open(id) { $(id).hidden = false; for (const k in keys) keys[k] = 0; for (const k in tkeys) tkeys[k] = 0; if (id === 'bigmap') drawFull(); if (id === 'pause') renderPause(); if (id === 'shop') renderShop(); }
+function close(id) { $(id).hidden = true; }
+document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => close(b.dataset.close)));
+function renderPause() {
+  $('oSound').textContent = `Dźwięk: ${save.sound ? 'włączony' : 'wyłączony'}`; $('oRadio').textContent = `Radio: ${save.radio ? 'gra' : 'wyłączone'}`; $('oQual').textContent = `Grafika: ${save.low ? 'oszczędna' : 'pełna'}`; $('oTime').textContent = `Pora dnia: ${String(Math.floor(G.hour)).padStart(2, '0')}:${String(Math.floor(G.hour % 1 * 60)).padStart(2, '0')}, przesuń o 3 godziny`; $('oTow').textContent = 'Laweta do ładowarki (80 zł)'; $('oWipe').textContent = 'Zacznij grę od nowa';
+  $('stats').textContent = `Kursy: ${save.rides}. Zlecenia specjalne: ${save.done.length} z ${STORIES.length}. Miejsca: ${save.visited.length} z ${lots.length}. Najlepszy kurs: ${zl(save.best)}.`;
+}
+$('oSound').onclick = () => { save.sound = !save.sound; audio.mute(save.sound); store(); renderPause(); };
+$('oRadio').onclick = () => { save.radio = audio.radio = !save.radio; store(); renderPause(); };
+$('oQual').onclick = () => { save.low = !save.low; store(); quality(); renderPause(); };
+$('oTime').onclick = () => { G.hour = (G.hour + 3) % 24; renderPause(); };
+$('oReset').onclick = () => { P.resetToRoad(); navigate(); close('pause'); };
+$('oTow').onclick = () => { const c = [...world.chargers].sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; pay(-80); const l = lot[c.poi]; P.place(c.x, c.z, Math.atan2(-l.nx, -l.nz)); navigate(); close('pause'); toast(`Laweta dowiozła auto: ${c.name}`); };
+$('oWipe').onclick = (e) => { if (e.target.dataset.sure) { save = fresh(); store(); location.reload(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Na pewno? Dotknij jeszcze raz, postęp zniknie'; } };
+const SHOP = [['battery', 'Większa bateria', 'Zasięg dłuższy o 70%', 600], ['motor', 'Mocniejszy silnik', 'Szybszy start spod świateł', 800], ['susp', 'Miękkie zawieszenie', 'Pasażerowie mniej czują wstrząsy', 500]];
+function renderShop() {
+  $('shopm').textContent = zl(save.money); const fix = Math.ceil(P.damage * 3), row = (t, s, price, off, fn) => { const b = document.createElement('button'), l = document.createElement('span'), r = document.createElement('span'); l.textContent = t; if (s) l.append(Object.assign(document.createElement('small'), { textContent: s })); r.textContent = price; b.append(l, r); b.disabled = off; b.onclick = () => { fn(); applyUp(); store(); audio.cash(); renderShop(); }; return b; };
+  $('shopl').replaceChildren(row('Naprawa', P.damage < 1 ? 'Auto jest całe' : `Uszkodzenia ${Math.round(P.damage)}%`, zl(fix), P.damage < 1 || save.money < fix, () => { pay(-fix); P.damage = 0; }), ...SHOP.map(([k, t, s, c]) => row(t, s, save.up[k] ? 'Zamontowane' : zl(c), !!save.up[k] || save.money < c, () => { pay(-c); save.up[k] = 1; })), ...Object.keys(PAINTS).map((n) => row(`Lakier: ${n.toLowerCase()}`, '', save.paint === n ? 'Obecny' : zl(60), save.paint === n || save.money < 60, () => { pay(-60); save.paint = n; })));
+}
+
+// --- mapa -------------------------------------------------------------------
+const MS = .5, mw = (BOUNDS.x1 - BOUNDS.x0) * MS, mh = (BOUNDS.z1 - BOUNDS.z0) * MS, base = document.createElement('canvas'); base.width = mw * 2; base.height = mh * 2;
+function paintMap(g, k) { // k = piksele na metr
+  const X = (x) => (x - BOUNDS.x0) * k, Z = (z) => (z - BOUNDS.z0) * k; g.fillStyle = '#dfe8cf'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.lineCap = g.lineJoin = 'round';
+  const pl = (pts, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1])))); g.stroke(); };
+  g.fillStyle = '#ece6d8'; for (const e of edges) if (['old', 'blok', 'office'].includes(e.fill)) for (const p of e.pts) { g.beginPath(); g.arc(X(p[0]), Z(p[1]), 46 * k, 0, 7); g.fill(); }
+  g.fillStyle = '#b9d893'; g.beginPath(); g.ellipse(X(-470), Z(0), 130 * k, 88 * k, 0, 0, 7); g.fill(); pl(river.pts, 52 * k, '#8fc3e0');
+  for (const e of edges) pl(e.pts, (e.half * 2 + 9) * k, '#b7b9b6'); for (const e of edges) pl(e.pts, (e.half * 2 + 4) * k, e.main || e.limit > 60 ? '#ffdf80' : '#ffffff');
+  return { X, Z };
+}
+paintMap(base.getContext('2d'), MS * 2);
+const dot = (g, x, y, r, c, ring2 = '#fff') => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = Math.max(1.5, r * .3); g.strokeStyle = ring2; g.stroke(); };
+const mini = $('mini').getContext('2d');
+function drawMini() {
+  const S = 340, k = P.speed > 14 ? .62 : .85, g = mini; g.save(); g.fillStyle = '#dfe8cf'; g.fillRect(0, 0, S, S); g.translate(S / 2, S * .62); g.rotate(P.h - Math.PI); g.scale(k, k); g.translate(-P.x, -P.z);
+  g.drawImage(base, BOUNDS.x0, BOUNDS.z0, BOUNDS.x1 - BOUNDS.x0, BOUNDS.z1 - BOUNDS.z0);
+  if (G.nav.path) { g.strokeStyle = '#2466d8'; g.lineWidth = 9; g.lineJoin = 'round'; g.beginPath(); for (let i = G.nav.idx; i < G.nav.path.length; i++) g.lineTo(G.nav.path[i].x, G.nav.path[i].z); g.stroke(); }
+  for (const l of lots) if (Math.hypot(l.stop.x - P.x, l.stop.z - P.z) < 420) dot(g, l.stop.x + l.nx * 12, l.stop.z + l.nz * 12, 9, l.color);
+  for (const c of world.chargers) if (Math.hypot(c.x - P.x, c.z - P.z) < 420) { dot(g, c.x, c.z, 10, '#1b8a4c'); }
+  g.restore();
+  if (G.dest) { const dx = G.dest.stop.x - P.x, dz = G.dest.stop.z - P.z, a = P.h - Math.PI, x = (dx * Math.cos(a) - dz * Math.sin(a)) * k, y = (dx * Math.sin(a) + dz * Math.cos(a)) * k, m = Math.min(1, 150 / Math.max(1, Math.abs(x)), (y < 0 ? 190 : 110) / Math.max(1, Math.abs(y))); dot(g, S / 2 + x * m, S * .62 + y * m, 13, G.phase === 'pickup' ? '#f7bd15' : '#2466d8'); }
+  g.save(); g.translate(S / 2, S * .62); g.beginPath(); g.moveTo(0, -18); g.lineTo(13, 14); g.lineTo(0, 7); g.lineTo(-13, 14); g.closePath(); g.fillStyle = '#cf2027'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke(); g.fill(); g.restore();
+}
+function drawFull() {
+  $('vis').textContent = `${save.visited.length} z ${lots.length} miejsc odwiedzonych`; const c = $('full'), W = Math.max(1100, Math.min(1140, innerWidth - 80)), k = W / (BOUNDS.x1 - BOUNDS.x0), H = (BOUNDS.z1 - BOUNDS.z0) * k, d = Math.min(2, devicePixelRatio || 1); c.width = W * d; c.height = H * d; c.style.width = W + 'px'; c.style.height = H + 'px'; const g = c.getContext('2d'); const { X, Z } = paintMap(g, k * d);
+  if (G.nav.path) { g.strokeStyle = '#2466d8'; g.lineWidth = 4 * d; g.beginPath(); for (let i = G.nav.idx; i < G.nav.path.length; i++) g.lineTo(X(G.nav.path[i].x), Z(G.nav.path[i].z)); g.stroke(); }
+  g.font = `700 ${19 * d}px Barlow, sans-serif`; g.fillStyle = 'rgba(40,55,45,.5)'; g.textAlign = 'center'; for (const [t, x, z] of [['RUDAWA', -2480, -850], ['ZABIERZÓW', -1870, -800], ['BALICE', -1250, -190], ['KRAKÓW', -120, -640], ['Las Zabierzowski', -2130, -420], ['Błonia', -470, 8], ['Wisła', -900, 340], ['NOWA HUTA', 890, -300]]) g.fillText(t, X(x), Z(z));
+  // etykiety rozsuwane, gdy na siebie nachodzą
+  const boxes = [], fs = 12.5 * d; g.font = `700 ${fs}px Barlow, sans-serif`; const pts = lots.map((l) => ({ l, x: X(l.stop.x + l.nx * 14), y: Z(l.stop.z + l.nz * 14) })); for (const p of pts) boxes.push([p.x - 8 * d, p.y - 8 * d, p.x + 8 * d, p.y + 8 * d]);
+  for (const p of pts) { const t = p.l.name.replace('Szkoła Podstawowa w Rudawie', 'Szkoła Podstawowa').replace('Kościół w Rudawie', 'Kościół'), w = g.measureText(t).width, h = fs * 1.15; let b = null; for (const [ax, ay] of [[1, 0], [-1, 0], [0, -1], [0, 1], [.7, -1.1], [-.7, -1.1], [.7, 1.1], [-.7, 1.1], [0, -2.2], [0, 2.2], [1, -2], [-1, 2]]) { const cx = p.x + ax * (w / 2 + 11 * d), cy = p.y + ay * (h * .5 + 9 * d), q = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]; if (q[0] < 2 || q[2] > c.width - 2 || q[1] < 2 || q[3] > c.height - 2) continue; if (!boxes.some((o) => q[0] < o[2] && q[2] > o[0] && q[1] < o[3] && q[3] > o[1])) { b = q; break; } } if (!b) continue; boxes.push(b); g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4 * d; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(t, b[0], (b[1] + b[3]) / 2); g.fillStyle = '#15191d'; g.fillText(t, b[0], (b[1] + b[3]) / 2); }
+  for (const p of pts) { const v = save.visited.includes(p.l.id); dot(g, p.x, p.y, 6.5 * d, v ? p.l.color : '#fff', v ? '#fff' : p.l.color); } g.textBaseline = 'alphabetic';
+  for (const q of world.chargers) { const x = X(q.x) + 10 * d, y = Z(q.z) + 10 * d; g.fillStyle = '#1b8a4c'; g.beginPath(); g.moveTo(x + 2 * d, y - 7 * d); g.lineTo(x - 5 * d, y + 1 * d); g.lineTo(x, y + 1 * d); g.lineTo(x - 2 * d, y + 7 * d); g.lineTo(x + 5 * d, y - 1 * d); g.lineTo(x, y - 1 * d); g.closePath(); g.lineWidth = 3 * d; g.strokeStyle = '#fff'; g.stroke(); g.fill(); }
+  g.save(); g.translate(X(P.x), Z(P.z)); g.rotate(Math.PI - P.h); g.beginPath(); g.moveTo(0, -12 * d); g.lineTo(8 * d, 9 * d); g.lineTo(0, 4 * d); g.lineTo(-8 * d, 9 * d); g.closePath(); g.fillStyle = '#cf2027'; g.strokeStyle = '#fff'; g.lineWidth = 3 * d; g.stroke(); g.fill(); g.restore();
+  const s = $('mapscroll'); s.scrollLeft = (P.x - BOUNDS.x0) * k - s.clientWidth / 2; s.scrollTop = (P.z - BOUNDS.z0) * k - s.clientHeight / 2;
+  c.onclick = (ev) => { const r = c.getBoundingClientRect(), x = (ev.clientX - r.left) / k + BOUNDS.x0, z = (ev.clientY - r.top) / k + BOUNDS.z0, l = [...lots].sort((a, b) => Math.hypot(a.stop.x - x, a.stop.z - z) - Math.hypot(b.stop.x - x, b.stop.z - z))[0]; if (Math.hypot(l.stop.x - x, l.stop.z - z) > 110) return; if (G.job) { toast('Najpierw dokończ kurs albo go anuluj'); return; } G.free = l; setDest(l); close('bigmap'); toast(`Nawigacja: ${l.name}`); };
+}
+
+// --- sterowanie ---------------------------------------------------------------
+const MAP = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'hand' };
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (G.mode !== 'play') return; const o = screens.find((s) => s !== 'bill' && !$(s).hidden); if (o) close(o); else if (!anyOpen()) open('pause'); return; }
+  if (e.code === 'KeyM' && G.mode === 'play') { if (!$('bigmap').hidden) close('bigmap'); else if (!anyOpen()) open('bigmap'); return; }
+  if (G.mode !== 'play' || anyOpen()) return;
+  if (MAP[e.code]) { keys[MAP[e.code]] = 1; e.preventDefault(); return; } if (e.repeat) return;
+  if (e.code === 'KeyC') nextCam(); else if (e.code === 'KeyF') setAP(!G.ap); else if (e.code === 'KeyH') audio.horn(); else if (e.code === 'KeyE') $('action').hidden || $('action').click(); else if (e.code === 'KeyR') { save.radio = audio.radio = !save.radio; toast(save.radio ? 'Radio gra' : 'Radio wyłączone'); } else if (/Digit[123]/.test(e.code)) accept(+e.code[5] - 1);
+});
+addEventListener('keyup', (e) => { if (MAP[e.code]) keys[MAP[e.code]] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
+document.querySelectorAll('#touch [data-k]').forEach((b) => { const k = b.dataset.k, up = () => { tkeys[k] = 0; b.classList.remove('dn'); }; b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* zdarzenie syntetyczne */ } tkeys[k] = 1; b.classList.add('dn'); if (k === 'horn') audio.horn(); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, up); });
+addEventListener('contextmenu', (e) => e.preventDefault());
+let drag = null; $('view').addEventListener('pointerdown', (e) => { drag = [e.clientX, G.yaw]; }); addEventListener('pointermove', (e) => { if (drag && G.mode === 'play') { G.yaw = drag[1] - (e.clientX - drag[0]) * .006; G.yawT = 1.6; } }); addEventListener('pointerup', () => (drag = null));
+const nextCam = () => { G.cam = (G.cam + 1) % 4; toast(['Kamera za autem', 'Kamera z daleka', 'Kamera z maski', 'Widok z góry'][G.cam], '', 1.2); };
+$('bCam').onclick = nextCam; $('bPause').onclick = () => open('pause'); $('bAP').onclick = () => setAP(!G.ap); $('mini').onclick = () => open('bigmap'); $('mini').onkeydown = (e) => { if (e.key === 'Enter') open('bigmap'); }; $('cancel').onclick = cancel;
+const foldOffers = (f) => { if (!touch) f = false; $('olist').hidden = f; $('ohead').setAttribute('aria-expanded', !f); }; $('ohead').onclick = () => foldOffers(!$('olist').hidden); foldOffers(touch && innerHeight < 520);
+$('action').onclick = () => G.act && G.act();
+$('paints').replaceChildren(...Object.entries(PAINTS).map(([n, c]) => { const b = document.createElement('button'), i = document.createElement('i'); i.style.background = c; b.append(i); b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', n === save.paint); b.onclick = () => { save.paint = n; applyUp(); store(); [...$('paints').children].forEach((x) => x.setAttribute('aria-pressed', x === b)); }; return b; }));
+if (touch) $('keys').textContent = 'Strzałki po lewej skręcają, pedały są po prawej. Przeciągnij palcem, żeby się rozejrzeć. Dotknij mapy, żeby ją powiększyć.';
+
+// --- pętla --------------------------------------------------------------------
+const start = off(edges[0], edges[0].trimA + 34, edges[0].half / 2); P.place(start.x, start.z, Math.atan2(start.tx, start.tz));
+const camP = new THREE.Vector3(), camT = new THREE.Vector3(); let camInit = false;
+function moveCamera(dt) {
+  if (G.mode === 'title') { G.orbit += dt * .09; const a = P.h + 2.5 + Math.sin(G.orbit) * .5, w = innerWidth > innerHeight; camera.position.set(P.x + Math.sin(a) * 7.4, 2.1, P.z + Math.cos(a) * 7.4); const s = w ? 2.4 : 0; camera.lookAt(P.x - Math.cos(a) * s, w ? 1.5 : -1.1, P.z + Math.sin(a) * s); camInit = false; return; }
+  if (!drag) { G.yawT = (G.yawT || 0) - dt; if (G.yawT < 0) G.yaw *= Math.exp(-3 * dt); } if (Math.abs(G.yaw) > Math.PI) G.yaw -= Math.sign(G.yaw) * Math.PI * 2;
+  const back = P.v < -2 ? 0 : 0, h = P.h + G.yaw + back, fx = Math.sin(h), fz = Math.cos(h), port = innerWidth < innerHeight;
+  if (G.cam === 2) { camera.position.set(P.x + P.tx * .5, 1.42, P.z + P.tz * .5); camera.lookAt(P.x + Math.sin(h) * 20, 1.2, P.z + Math.cos(h) * 20); camInit = false; return; }
+  if (G.cam === 3) { camP.set(P.x, 62, P.z); camera.up.set(P.tx, 0, P.tz); camera.position.copy(camP); camera.lookAt(P.x + P.tx * 6, 0, P.z + P.tz * 6); camera.up.set(0, 1, 0); camInit = false; return; }
+  let D = (G.cam ? 13 : 6.9) + P.speed * .06 + (port ? 1.4 : 0); const H = (G.cam ? 6 : 2.75) + (port ? .7 : 0); for (; D > 3; D -= .6) if (!world.colliders.hit(P.x - fx * D, P.z - fz * D, .4)) break;
+  const T = new THREE.Vector3(P.x - fx * D, H, P.z - fz * D); if (!camInit) { camP.copy(T); camT.set(P.x, 1.2, P.z); camInit = true; }
+  const k = 1 - Math.exp(-dt * 7); camP.x += P.vx * dt * .85; camP.z += P.vz * dt * .85; camP.lerp(T, k); camT.set(P.x + fx * 4.5, 1.25, P.z + fz * 4.5); camera.position.copy(camP); camera.lookAt(camT);
+}
+let prevSig = null;
+function watchRedLight() {
+  const n = P.road; if (!n) { prevSig = null; return; } const d = roadDir(n), e = n.e, node = nodes[d > 0 ? e.b : e.a], line = (d > 0 ? e.len - n.s : n.s) - (d > 0 ? e.trimB : e.trimA) - 5; if (!node.lights) { prevSig = null; return; }
+  const key = e.id + d; if (prevSig && prevSig.key === key && prevSig.line > 0 && line <= 0 && P.v > 2 && traffic.phase(node, armOf(node, e)) === 'red') { pay(-100); audio.bad(); toast('Czerwone światło! Mandat 100 zł', 'bad'); jolt(12, 'Chyba było czerwone…'); } prevSig = { key, line };
+}
+function updateGame(dt) {
+  hitCool -= dt; pedCool -= dt; const man = { gas: keys.gas || tkeys.gas ? 1 : 0, brake: keys.brake || tkeys.brake ? 1 : 0, steer: (keys.right || tkeys.right ? 1 : 0) - (keys.left || tkeys.left ? 1 : 0), hand: !!keys.hand };
+  let inp = man; if (G.ap) { if (man.brake || man.steer || man.hand) setAP(false); else inp = autopilot(P, G.nav, traffic, dt); } if (G.hold > 0) inp = { gas: 0, brake: P.v > .2 ? 1 : 0, steer: 0, hand: true };
+  P.paved = !P.road && lots.some((l) => { const dx = P.x - l.obb.x, dz = P.z - l.obb.z; return Math.abs(dx * l.obb.nz - dz * l.obb.nx) < l.obb.hw && Math.abs(dx * l.obb.nx + dz * l.obb.nz) < l.obb.hd; }) || Math.hypot(P.x, P.z) < 72;
+  const n = Math.max(1, Math.ceil(dt / .017)); for (let i = 0; i < n; i++) P.update(dt / n, inp, world, traffic, onHit); traffic.update(dt, P); watchRedLight();
+  if (P.battery <= 0 && !G.last.empty) { G.last.empty = 1; toast('Bateria pusta. Dojedź powoli do ładowarki albo wezwij lawetę w pauzie.', 'bad', 5); } if (P.battery > 5) G.last.empty = 0; if (P.battery < 18 && !G.last.low) { G.last.low = 1; toast('Mało prądu. Ładowarki są zaznaczone na mapie na zielono.', '', 4); } if (P.battery > 30) G.last.low = 0;
+  // nawigacja
+  if (G.dest && G.nav.path) { const [i, d] = nearestIdx(G.nav.path, P, G.nav.idx); G.nav.idx = i; G.reT = (G.reT || 0) - dt; if (d > 16 && G.reT < 0) { G.reT = 1.2; navigate(); } G.drawT = (G.drawT || 0) - dt; if (G.drawT < 0) { G.drawT = .4; drawLine(); let r = 0; for (let k = G.nav.idx; k < G.nav.path.length - 1; k++) r += Math.hypot(G.nav.path[k + 1].x - G.nav.path[k].x, G.nav.path[k + 1].z - G.nav.path[k].z); G.nav.left = r; } }
+  // kurs
+  const near = G.dest ? Math.hypot(G.dest.stop.x - P.x, G.dest.stop.z - P.z) : 1e9, arrive = G.dest ? G.dest.edge.half + 7.6 : 0;
+  if (G.phase === 'pickup') { if (near < arrive && P.speed < .8 && !G.hold) { G.hold = 1.5; } if (G.hold > 0) { G.hold -= dt; const k = 1 - Math.max(0, G.hold) / 1.5; rider.position.set(G.wx.x + (P.x - G.wx.x) * k * .85, 0, G.wx.z + (P.z - G.wx.z) * k * .85); if (G.hold <= 0) { G.hold = 0; rider.visible = false; G.phase = 'ride'; G.t = 0; const L = G.job; L.limit = Math.max(L.limit, 25); setDest(lot[L.to]); audio.ok(); say(L.name, L.msg, 7); } } }
+  else if (G.phase === 'ride') { G.t += dt; const f = Math.abs(P.acc) > 8.6 ? (Math.abs(P.acc) - 8) * dt * 2.2 : 0, s = Math.abs(P.lat) > 5.6 ? (Math.abs(P.lat) - 5) * dt * 2.4 : 0; jolt(f + s); if (near < arrive && P.speed < .8) { G.ap && setAP(false); finish(); } else if (G.t > G.job.limit && !G.job.warned) { G.job.warned = 1; say(G.job.name, 'Chyba już jesteśmy spóźnieni…', 3); } }
+  else if (G.phase === 'free') { if (G.free && near < arrive && P.speed < 1) { toast(`Jesteś na miejscu: ${G.free.name}`, 'good'); G.free = null; setAP(false); setDest(null); } if (!G.offers.length) { G.waitOffers -= dt; if (G.waitOffers <= 0) { refreshOffers(); if (save.rides === 0) say('Centrala', 'Dzień dobry! Wybierz pierwsze zlecenie z listy i jedź po niebieskiej linii.', 7); } } }
+  // odkrywanie miejsc
+  for (const l of lots) if (!save.visited.includes(l.id) && Math.hypot(l.stop.x - P.x, l.stop.z - P.z) < 26) { save.visited.push(l.id); pay(15); const all = save.visited.length === lots.length; if (all) pay(1000); toast(all ? 'Wszystkie miejsca odwiedzone! Premia 1000 zł' : `Nowe miejsce: ${l.name} (${save.visited.length}/${lots.length})`, 'good', all ? 6 : 2.4); }
+  // ładowanie i mechanik
+  G.act = null; let label = ''; const ch = world.chargers.find((c) => Math.hypot(c.x - P.x, c.z - P.z) < 8), slow = P.speed < 1;
+  if (ch && slow && P.battery < 99.5) { const a = Math.min(100 - P.battery, dt * 9); P.battery += a; G.chargeSum += a * .45; if (save.money > 0) save.money = Math.max(0, save.money - a * .45); if (!G.last.ch) { G.last.ch = 1; toast(`Ładowanie: ${ch.name}`, 'good'); } } else if (G.last.ch) { G.last.ch = 0; if (G.chargeSum > .5) toast(`Naładowano za ${zl(G.chargeSum)}`); G.chargeSum = 0; store(); }
+  const me = lot.mechanik.stop, mo = lot.mechanik.obb; if (slow && (Math.hypot(me.x - P.x, me.z - P.z) < 12 || Math.hypot(mo.x - P.x, mo.z - P.z) < 26) && G.phase !== 'ride') { label = touch ? 'Wjedź na serwis' : 'Wjedź na serwis (E)'; G.act = () => open('shop'); }
+  $('action').hidden = !label; if (label) $('action').textContent = label;
+  G.hour = (G.hour + dt / 42) % 24;
+}
+const hud = {}; const put = (id, v) => { if (hud[id] !== v) { hud[id] = v; $(id).textContent = v; } };
+function updateHud(dt) {
+  put('spd', String(Math.round(Math.abs(P.v) * 3.6))); const g = P.v < -.4 ? 'R' : Math.abs(P.v) < .2 && !keys.gas && !tkeys.gas ? 'P' : 'D'; if (hud.g !== g) { hud.g = g; document.querySelectorAll('.gears i').forEach((i) => i.classList.toggle('on', i.dataset.g === g)); }
+  put('batt', Math.round(P.battery) + '%'); $('batf').style.width = P.battery + '%'; $('batf').parentNode.parentNode.classList.toggle('low', P.battery < 18); const e = P.road?.e; put('street', e ? e.name : 'poza drogą'); const lim = e ? e.limit : 50; put('lim', String(lim)); $('lim').classList.toggle('over', Math.abs(P.v) * 3.6 > lim + 6); put('money', zl(save.money)); put('rating', num(rating()) + ' ★');
+  const T = G.phase === 'pickup' || G.phase === 'ride' || G.free; if (hud.trip !== !!T) { hud.trip = !!T; $('trip').hidden = !T; }
+  if (G.phase !== hud.phase || G.free !== hud.free) { hud.phase = G.phase; hud.free = G.free; if (G.phase !== 'free' || G.free) $('offers').hidden = G.phase !== 'free'; $('trip').style.top = ''; if (G.phase === 'free' && !G.free) renderOffers(); if (G.free) $('offers').hidden = true; }
+  if (T) { const l = G.dest || G.free; put('tname', G.job ? G.job.name : l.name); const goal = (G.job ? (G.phase === 'pickup' ? 'Odbiór: ' : 'Cel: ') : 'Nawigacja: ') + l.name + ', ' + l.area; put('tgoal', goal); put('tdist', num((G.nav.left || 0) / 1000, 2) + ' km'); const left = G.job ? Math.ceil(G.job.limit - G.t) : 0; put('ttime', G.phase === 'ride' ? (left >= 0 ? `${left} s` : `spóźnienie ${-left} s`) : ''); $('ttime').className = left < 0 ? 'late' : ''; put('tfare', G.job ? zl(G.job.fare) : ''); $('cwrap').hidden = G.phase !== 'ride'; $('comf').style.width = G.comfort + '%'; put('cancel', G.job ? 'Anuluj' : 'Zakończ'); }
+  $('cancel').onclick = G.job ? cancel : () => { G.free = null; setDest(null); setAP(false); };
+  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').className = ''; if (sayT > 0 && (sayT -= dt) <= 0) $('say').classList.remove('on');
+  G.miniT = (G.miniT || 0) - dt; if (G.miniT < 0) { G.miniT = .066; drawMini(); }
+}
+let nightSet = -1;
+function drawCar(dt) {
+  car.group.position.set(P.x, 0, P.z); car.group.rotation.y = P.h; const b = car.body, k = 1 - Math.exp(-dt * 8); b.rotation.x += (clamp(-P.acc * .0055, -.05, .05) - b.rotation.x) * k; b.rotation.z += (clamp(P.lat * -.006, -.055, .055) - b.rotation.z) * k; b.position.y = P.road || P.paved ? 0 : Math.sin(P.odo * 2.2) * .02 * Math.min(1, P.speed / 5);
+  for (const w of car.wheels) { w.sp.rotation.x += P.v * dt / .345; if (w.front) w.st.rotation.y = -P.steer; }
+  const n = sky.night; car.head.emissiveIntensity = .5 + n * 3.5; car.tail.emissiveIntensity = P.braking ? 4 : .4 + n * .9; beam.intensity = n * 130; car.sign.emissiveIntensity = (G.phase === 'free' || G.mode === 'title' ? .35 + n * .8 : .02);
+  G.blink += dt; const on = G.blink % .72 < .36; let bl = 0; if (G.nav.path && G.mode === 'play') { let d = 0; for (let i = G.nav.idx; i < G.nav.path.length - 3 && d < 38; i++) { const p = G.nav.path[i], q = G.nav.path[i + 1]; d += Math.hypot(q.x - p.x, q.z - p.z); if (p.turn) { const r = G.nav.path[Math.min(G.nav.path.length - 1, i + 10)], a = Math.atan2(r.x - P.x, r.z - P.z) - P.h, w = Math.atan2(Math.sin(a), Math.cos(a)); bl = w > .3 ? -1 : w < -.3 ? 1 : 0; break; } } } if (G.hold > 0) bl = 2;
+  car.blinkL.emissiveIntensity = on && (bl === -1 || bl === 2) ? 3 : 0; car.blinkR.emissiveIntensity = on && (bl === 1 || bl === 2) ? 3 : 0; if (bl && on !== G.tick) { G.tick = on; if (G.mode === 'play') audio.tick(); }
+}
+function frame(dt, draw = true) {
+  const paused = G.mode === 'play' && anyOpen(); if (G.mode === 'play' && !paused) updateGame(dt); else if (G.mode === 'title') traffic.update(dt, P);
+  sky.set(G.hour); if (Math.abs(sky.night - nightSet) > .004) { nightSet = sky.night; world.setNight(nightSet); } sky.follow(P.x, P.z, dt); drawCar(paused ? 0 : dt); moveCamera(paused ? .0001 : dt); if (G.mode === 'play') updateHud(dt);
+  G.anim = (G.anim || 0) + dt; ring.userData.ar.position.y = Math.sin(G.anim * 3) * .5; ring.userData.ar.rotation.y = G.anim * 1.6; rider.userData.arm.rotation.z = -.25 + Math.sin(G.anim * 7) * .35; const f = G.anim % 9; fire.visible = f < 2.2; if (fire.visible) { const s = Math.sin(f / 2.2 * Math.PI); fire.scale.set(.4 + s, .5 + s * .6 + Math.sin(G.anim * 40) * .1, .5 + s * .6); fire.position.x = world.dragon[0] + (world.dragonDir || 1) * 2 * s; }
+  audio.update(Math.abs(P.v), keys.gas || tkeys.gas ? 1 : 0, P.slip, paused || G.mode === 'title'); if (draw) renderer.render(scene, camera);
+}
+let last = performance.now(), slowT = 0, manual = false;
+function loop(t) { requestAnimationFrame(loop); if (manual) return; const raw = (t - last) / 1000, dt = Math.min(.05, raw); last = t; if (raw <= 0 || document.hidden) return; frame(dt);
+  // automatyczne zmniejszenie rozdzielczości, gdy telefon nie nadąża
+  if (G.mode === 'play' && raw < .5) { slowT = raw > .031 ? slowT + raw : Math.max(0, slowT - raw * 1.5); if (slowT > 3.5) { slowT = 0; if (ratio > .9) { ratio = Math.max(.85, ratio * .78); renderer.setPixelRatio(save.low ? Math.min(1, ratio) : ratio); resize(); } else if (!save.low) { save.low = true; quality(); } } } }
+addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden) { audio.c?.suspend(); store(); } else { last = performance.now(); if (G.mode === 'play') audio.c?.resume(); } });
+quality(); frame(.016); $('play').disabled = false; $('play').textContent = save.rides ? 'Wracam na postój' : 'Zaczynam zmianę';
+$('play').onclick = () => { G.mode = 'play'; $('title').hidden = true; $('hud').hidden = false; audio.start(); $('view').focus?.(); };
+// po publikacji nowej wersji strony wracamy w to samo miejsce
+window.claude?.hot?.snapshot?.(() => ({ x: P.x, z: P.z, h: P.h, b: P.battery, hour: G.hour }));
+const back = window.claude?.hot?.data; if (back && Number.isFinite(back.x)) { P.place(back.x, back.z, back.h); P.battery = back.b; G.hour = back.hour; }
+window.__taxi = { G, P, traffic, world, renderer, camera, scene, save, lots, lot, accept, setAP, setDest, frame, open, close, refreshOffers, navigate, riverDist, set manual(v) { manual = v; } };
+requestAnimationFrame(loop);

@@ -1,0 +1,117 @@
+// Modele pojazdów: przekroje poprzeczne rozciągnięte wzdłuż osi z (przód = +z).
+import * as THREE from '../vendor/three.module.min.js';
+
+const col = (c) => new THREE.Color(c);
+// sekcje: [z, półszerokość, dół, bok, wierzch, ile wierzch jest węższy]
+function loft(sections, power = 1) {
+  const pos = [], idx = [], N = 13;
+  const ring = ([z, w, y0, y1, y2, k = .8]) => {
+    const h = [[0, y0], [w * .86, y0], [w * .985, y0 + .1], [w, (y0 + y1) / 2], [w * .985, y1], [w * (k + .09), y2 - (y2 - y1) * .18], [w * k * .8, y2]];
+    const r = h.map(([x, y]) => [x, y, z]); return [...r, [0, y2 + .02 * power, z], ...r.slice(1).reverse().map(([x, y]) => [-x, y, z])];
+  };
+  const n = ring(sections[0]).length;
+  for (const s of sections) for (const p of ring(s)) pos.push(...p);
+  for (let i = 0; i < sections.length - 1; i++) for (let j = 0; j < n; j++) {
+    const a = i * n + j, b = i * n + (j + 1) % n, c = a + n, d = b + n; idx.push(a, b, c, b, d, c);
+  }
+  const cap = (i, flip) => { const o = i * n; for (let j = 1; j < n - 1; j++) flip ? idx.push(o, o + j + 1, o + j) : idx.push(o, o + j, o + j + 1); };
+  cap(0, true); cap(sections.length - 1, false);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  // pierścień idzie od dołu przez +x, więc odwracamy trójkąty, gdy normalna wychodzi do środka
+  g.computeVertexNormals();
+  const p = g.attributes.position, q = g.attributes.normal; let s = 0; for (let i = 0; i < p.count; i++) s += p.getX(i) * q.getX(i);
+  if (s < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]; g.setIndex(idx); g.computeVertexNormals(); }
+  return g;
+}
+const box = (w, h, d, x, y, z, rx = 0) => new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z);
+const wheel = (r, w, x, y, z, seg = 16) => new THREE.CylinderGeometry(r, r, w, seg).rotateZ(Math.PI / 2).translate(x, y, z);
+
+export function merge(parts) {
+  const pos = [], nor = [], c = [];
+  for (const [g0, color] of parts) {
+    const g = g0.index ? g0.toNonIndexed() : g0, k = col(color), P = g.attributes.position.array, Q = g.attributes.normal.array;
+    for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(Q[i]); }
+    for (let i = 0; i < P.length / 3; i++) c.push(k.r, k.g, k.b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  return g;
+}
+
+export const PAINTS = { 'Biała perła': '#f4f5f6', 'Czerwona': '#b5121b', 'Granatowa': '#17305c', 'Grafit': '#3b3f45', 'Czarna': '#0e1012', 'Żółta taxi': '#f4b400' };
+
+export function makeTesla(env) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const paint = new THREE.MeshPhysicalMaterial({ color: '#f4f5f6', metalness: .25, roughness: .34, clearcoat: 1, clearcoatRoughness: .06, envMap: env, envMapIntensity: .9 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#0b0f13', metalness: .2, roughness: .06, clearcoat: 1, envMap: env, envMapIntensity: 1.3 });
+  const black = new THREE.MeshStandardMaterial({ color: '#111315', roughness: .7 });
+  const add = (geo, m, parent = body) => { const x = new THREE.Mesh(geo, m); x.castShadow = true; parent.add(x); return x; };
+  add(loft([
+    [-2.36, .8, .44, .8, .97, .86], [-2.3, .86, .34, .82, 1.045, .86], [-2.0, .912, .27, .83, 1.07, .83], [-1.4, .925, .22, .84, 1.04, .82], [-.6, .92, .2, .82, .98, .84], [.3, .92, .2, .8, .96, .84],
+    [1.0, .925, .21, .79, .95, .83], [1.5, .92, .24, .77, .885, .8], [1.95, .885, .27, .71, .79, .76], [2.24, .8, .3, .64, .705, .74], [2.37, .66, .36, .56, .62, .74]]), paint);
+  add(loft([[-2.02, .60, .86, .95, 1.06, .8], [-1.5, .72, .84, 1.0, 1.235, .74], [-.9, .765, .84, 1.04, 1.385, .72], [-.25, .775, .84, 1.05, 1.445, .72], [.3, .77, .84, 1.03, 1.41, .72], [.85, .755, .84, .97, 1.21, .75], [1.38, .70, .82, .885, .925, .8]]), glass);
+  for (const s of [-1, 1]) { // słupki i listwa dachu w kolorze nadwozia
+    const c = new THREE.CatmullRomCurve3([[.55, 1.02, -2.02], [.60, 1.21, -1.5], [.605, 1.352, -.9], [.605, 1.408, -.25], [.6, 1.376, .3], [.615, 1.18, .85], [.62, .915, 1.4]].map(([x, y, z]) => new THREE.Vector3(x * s, y, z)));
+    add(new THREE.TubeGeometry(c, 30, .036, 6), paint);
+    add(box(.03, .025, 2.5, .795 * s, .955, -.35), black);
+    add(new THREE.SphereGeometry(.13, 12, 8).scale(.9, .62, .75).translate(.985 * s, 1.0, .72), paint);
+    add(box(.02, .03, .2, .94 * s, .8, -.25), black); add(box(.02, .03, .2, .94 * s, .8, .62), black);
+    add(box(.05, .09, 2.3, .885 * s, .24, 0), black);
+    for (const z of [-1.44, 1.43]) add(wheel(.395, .03, .922 * s, .36, z, 28), black);
+  }
+  add(box(1.3, .13, .06, 0, .4, 2.31), black); add(box(1.5, .16, .08, 0, .43, -2.33), black); add(box(1.5, .03, .1, 0, 1.055, -2.24), paint);
+  // szachownica taxi
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 32; const cx = cv.getContext('2d'); cx.fillStyle = '#f4b400'; cx.fillRect(0, 0, 512, 32); cx.fillStyle = '#111'; for (let i = 0; i < 32; i++) cx.fillRect(i * 16, (i % 2) * 16, 16, 16);
+  const ct = new THREE.CanvasTexture(cv); ct.colorSpace = THREE.SRGBColorSpace;
+  for (const s of [-1, 1]) { const m = add(new THREE.PlaneGeometry(1.9, .12), new THREE.MeshLambertMaterial({ map: ct })); m.rotation.y = s * Math.PI / 2; m.position.set(.932 * s, .58, -.02); m.castShadow = false; }
+  // kogut TAXI
+  const tc = document.createElement('canvas'); tc.width = 256; tc.height = 80; const tg = tc.getContext('2d'); tg.fillStyle = '#ffcf1f'; tg.fillRect(0, 0, 256, 80); tg.fillStyle = '#111'; tg.font = '800 66px "Barlow Semi Condensed", sans-serif'; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.fillText('TAXI', 128, 44);
+  const tt = new THREE.CanvasTexture(tc); tt.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.MeshStandardMaterial({ map: tt, emissiveMap: tt, emissive: '#fff', emissiveIntensity: .35 }), side = new THREE.MeshStandardMaterial({ color: '#ffcf1f' });
+  const kog = add(new THREE.BoxGeometry(.62, .19, .2), [side, side, side, side, face, face]); kog.position.set(0, 1.56, -.3);
+  // światła
+  const L = (c, i) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: .3 });
+  const head = L('#f4f8ff', .5), tail = L('#c4141c', .45), blinkL = L('#ff9a1f', 0), blinkR = L('#ff9a1f', 0);
+  for (const s of [-1, 1]) {
+    const h = add(box(.36, .055, .2, 0, 0, 0), head); h.position.set(.66 * s, .652, 2.215); h.rotation.set(.3, s * .62, -s * .1);
+    const t = add(box(.46, .085, .06, 0, 0, 0), tail); t.position.set(.54 * s, .845, -2.352);
+    const bl = s > 0 ? blinkL : blinkR; add(box(.13, .035, .1, .70 * s, .565, 2.27), bl); add(box(.2, .04, .05, .62 * s, .775, -2.35), bl);
+  }
+  const plate = document.createElement('canvas'); plate.width = 256; plate.height = 56; const pg = plate.getContext('2d'); pg.fillStyle = '#fff'; pg.fillRect(0, 0, 256, 56); pg.fillStyle = '#143f9b'; pg.fillRect(0, 0, 26, 56); pg.fillStyle = '#111'; pg.font = '700 46px Barlow, sans-serif'; pg.textBaseline = 'middle'; pg.fillText('KR 7ESLA', 42, 31);
+  const pt = new THREE.CanvasTexture(plate); pt.colorSpace = THREE.SRGBColorSpace; const pm = new THREE.MeshLambertMaterial({ map: pt });
+  const p1 = add(new THREE.PlaneGeometry(.52, .115), pm); p1.position.set(0, .66, -2.375); p1.rotation.y = Math.PI; const p2 = add(new THREE.PlaneGeometry(.52, .115), pm); p2.position.set(0, .44, 2.375);
+  // koła
+  const tyre = new THREE.MeshStandardMaterial({ color: '#15171a', roughness: .85 }), rim = new THREE.MeshStandardMaterial({ color: '#8d9399', metalness: .8, roughness: .35, envMap: env });
+  const wheels = [];
+  for (const [x, z] of [[.825, 1.43], [-.825, 1.43], [.825, -1.44], [-.825, -1.44]]) {
+    const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x, .345, z); st.add(sp); g.add(st);
+    add(wheel(.345, .24, 0, 0, 0, 24), tyre, sp); const o = Math.sign(x) * .118; add(wheel(.235, .02, o, 0, 0, 20), rim, sp);
+    for (let i = 0; i < 5; i++) { const s = add(new THREE.BoxGeometry(.015, .2, .045), tyre, sp); const a = i / 5 * Math.PI * 2; s.position.set(o + Math.sign(x) * .012, Math.cos(a) * .13, Math.sin(a) * .13); s.rotation.x = a; }
+    wheels.push({ st, sp, front: z > 0 });
+  }
+  return { group: g, body, wheels, paint, head, tail, blinkL, blinkR, sign: face };
+}
+
+// Pojazdy w ruchu: jeden zlany model na typ, kolor nadwozia z instancji
+const W = '#ffffff', G = '#1a232b', B = '#17191b', H = '#fff6d8', R = '#c81e1e', RIM = '#8b9095';
+const wheels = (x, zs, r = .33) => zs.flatMap((z) => [-1, 1].flatMap((s) => [[wheel(r, .24, x * s, r, z, 12), B], [wheel(r * .62, .02, (x + .125) * s, r, z, 10), RIM]]));
+const lights = (w, yf, zf, yr, zr) => [-1, 1].flatMap((s) => [[box(.32, .13, .08, w * s, yf, zf), H], [box(.26, .16, .08, w * s, yr, zr), R]]);
+export const TYPES = {
+  hatch: { len: 4.1, hw: .9, geo: () => merge([
+    [loft([[-2.0, .74, .4, .8, 1.0, .85], [-1.85, .86, .28, .85, 1.02, .85], [0, .88, .22, .84, 1.0, .85], [1.0, .88, .24, .82, .97, .82], [1.75, .84, .28, .72, .84, .8], [2.02, .66, .36, .62, .7, .75]]), W],
+    [loft([[-1.96, .66, .9, 1.05, 1.18, .82], [-1.5, .74, .9, 1.15, 1.45, .8], [-.2, .76, .9, 1.15, 1.5, .8], [.45, .74, .9, 1.08, 1.36, .8], [1.15, .7, .88, .95, .99, .8]]), G], [box(.94, .04, 1.35, 0, 1.5, -.75), W], ...wheels(.77, [-1.25, 1.28]), ...lights(.6, .68, 1.93, .86, -1.97)]) },
+  sedan: { len: 4.7, hw: .92, geo: () => merge([
+    [loft([[-2.32, .74, .42, .8, .95, .85], [-2.1, .87, .3, .84, 1.0, .85], [-.5, .9, .22, .84, .98, .85], [1.0, .9, .22, .82, .95, .82], [2.0, .85, .28, .72, .83, .8], [2.34, .66, .36, .6, .68, .75]]), W],
+    [loft([[-1.75, .66, .9, .97, 1.02, .82], [-1.05, .74, .9, 1.1, 1.38, .8], [-.1, .76, .9, 1.12, 1.44, .8], [.5, .74, .9, 1.06, 1.3, .8], [1.25, .7, .88, .93, .97, .8]]), G], [box(.92, .04, 1.05, 0, 1.435, -.5), W], ...wheels(.79, [-1.42, 1.42]), ...lights(.62, .66, 2.24, .84, -2.27)]) },
+  suv: { len: 4.6, hw: .97, geo: () => merge([
+    [loft([[-2.25, .82, .5, .95, 1.14, .86], [-2.1, .93, .38, 1.0, 1.18, .86], [0, .95, .3, .98, 1.14, .86], [1.1, .95, .3, .95, 1.12, .84], [2.0, .9, .36, .9, 1.02, .82], [2.28, .74, .44, .78, .86, .8]]), W],
+    [loft([[-2.2, .74, 1.05, 1.25, 1.42, .84], [-1.8, .81, 1.05, 1.35, 1.68, .82], [-.1, .82, 1.05, 1.35, 1.74, .82], [.5, .8, 1.05, 1.25, 1.55, .82], [1.2, .76, 1.02, 1.1, 1.15, .82]]), G], [box(1.04, .05, 1.8, 0, 1.735, -.9), W], ...wheels(.84, [-1.38, 1.4], .38), ...lights(.68, .86, 2.18, 1.0, -2.22)]) },
+  van: { len: 5.4, hw: 1.02, geo: () => merge([
+    [loft([[-2.68, .96, .4, 1.6, 2.3, .9], [-2.5, 1.0, .32, 1.7, 2.36, .9], [.9, 1.0, .3, 1.7, 2.36, .9], [1.35, .98, .3, 1.5, 2.1, .86], [2.0, .95, .32, 1.0, 1.24, .84], [2.6, .82, .38, .78, .92, .8]]), W],
+    [loft([[1.15, .9, 1.35, 1.7, 2.16, .84], [1.5, .88, 1.3, 1.55, 1.98, .84], [2.12, .82, 1.1, 1.18, 1.26, .84]]), G], ...[-1, 1].map((s) => [box(.03, .55, .9, .995 * s, 1.55, .85), G]), ...wheels(.88, [-1.7, 1.75], .36), ...lights(.7, .82, 2.5, 1.0, -2.66)]) },
+  bus: { len: 11.4, hw: 1.28, geo: () => merge([
+    [box(2.5, 1.05, 11.3, 0, .85, 0), '#1c5fb0'], [box(2.5, .32, 11.3, 0, 1.52, 0), W], [box(2.46, 1.15, 11.2, 0, 2.2, 0), G], [box(2.5, .42, 11.3, 0, 2.95, 0), W], [box(1.8, .3, 6, 0, 3.28, -1), W],
+    ...[-4.6, -2.6, -.6, 1.4, 3.4].flatMap((z) => [-1, 1].map((s) => [box(.05, 1.15, .14, 1.24 * s, 2.2, z), '#1c5fb0'])), [box(1.5, .26, .06, 0, 2.93, 5.66), '#ffb13d'], [box(2.2, 1.3, .06, 0, 2.1, 5.64), G],
+    ...wheels(1.16, [-3.3, 3.7], .48), ...lights(.95, .75, 5.66, .95, -5.66)]) },
+};
+export const CAR_COLORS = ['#e9eaec', '#c8ccd0', '#7d8388', '#2b2f33', '#8f1f24', '#23456f', '#2f5e47', '#b98a3a', '#dfe3e6', '#5b7f9b'];

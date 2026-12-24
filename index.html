@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Taxi Teslą po Krakowie</title>
+<meta name="claude:search" content="Gra 3D w przeglądarce: jazda elektryczną taksówką po uproszczonej mapie Krakowa, Zabierzowa i Rudawy. Gracz przyjmuje kursy, wozi pasażerów, ładuje baterię i odwiedza znane miejsca. Działa na telefonie i komputerze. Taxi driving game, city driving simulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Wsiądź do elektrycznej taksówki i woź pasażerów od Rynku przez Bronowice i Zabierzów aż do Rudawy.">
+<meta name="theme-color" content="#1f5f9e">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Widok gry"></canvas>
+
+<div id="hud" hidden>
+  <section id="dash" class="card" aria-label="Pulpit auta">
+    <div class="speed"><b id="spd">0</b><span>km/h</span></div>
+    <div class="side">
+      <div class="gears"><i data-g="P">P</i><i data-g="R">R</i><i data-g="N">N</i><i data-g="D">D</i></div>
+      <div class="bat"><div><em id="batf"></em></div><span id="batt">100%</span></div>
+      <div id="street">ul. Basztowa</div>
+    </div>
+    <div id="lim">50</div>
+  </section>
+
+  <section id="trip" class="card" hidden>
+    <div class="who"><b id="tname"></b><button id="cancel" aria-label="Anuluj kurs">Anuluj</button></div>
+    <div id="tgoal"></div>
+    <div class="nums"><span id="tdist"></span><span id="ttime"></span><span id="tfare"></span></div>
+    <div class="comfort" id="cwrap"><span>Komfort</span><div><em id="comf"></em></div></div>
+  </section>
+
+  <section id="offers" class="card" hidden>
+    <button id="ohead" aria-expanded="true"><b>Zlecenia</b><span id="ocount"></span></button>
+    <div id="olist"></div>
+  </section>
+
+  <section id="map" class="card"><canvas id="mini" width="340" height="340" role="button" tabindex="0" aria-label="Otwórz mapę"></canvas>
+    <div class="purse"><b id="money">0 zł</b><span id="rating">5,0 ★</span></div></section>
+
+  <div id="tools">
+    <button id="bAP" title="Autopilot (F)">Autopilot</button>
+    <button id="bCam" title="Kamera (C)" aria-label="Kamera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
+    <button id="bPause" title="Pauza (Esc)" aria-label="Pauza"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div id="say" role="status" aria-live="polite"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <button id="action" hidden></button>
+
+  <div id="touch">
+    <div><button data-k="left" aria-label="W lewo"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-k="right" aria-label="W prawo"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div><button data-k="horn" class="sm" aria-label="Klakson"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l7 5V5l-7 5zM18 9c1 2 1 4 0 6"/></svg></button><button data-k="brake" class="ped brake">Hamulec</button><button data-k="gas" class="ped gas">Jazda</button></div>
+  </div>
+</div>
+
+<div id="title" class="screen">
+  <div class="cover">
+    <h1><span>Taxi Teslą</span> po Krakowie</h1>
+    <p>Wieziesz ludzi od Rynku przez Bronowice i Zabierzów aż do Rudawy. Prąd w baterii, pasażer z tyłu, światła przed tobą.</p>
+    <div class="paints" id="paints" role="group" aria-label="Kolor auta"></div>
+    <button id="play" class="big" disabled>Wczytuję miasto…</button>
+    <p class="keys" id="keys">Strzałki lub WASD: jazda. Spacja: ręczny. F: autopilot. M: mapa. C: kamera. H: klakson.</p>
+  </div>
+</div>
+
+<div id="bigmap" class="screen" hidden>
+  <div class="sheet wide"><header><h2>Mapa</h2><span id="vis"></span><button class="x" data-close="bigmap">Zamknij</button></header>
+    <div id="mapscroll"><div id="mapin"><canvas id="full"></canvas></div></div>
+    <p class="hint">Dotknij miejsca, żeby ustawić nawigację. Miejsca odwiedzone mają pełny kolor.</p></div>
+</div>
+
+<div id="pause" class="screen" hidden>
+  <div class="sheet"><header><h2>Pauza</h2><button class="x" data-close="pause">Wróć do jazdy</button></header>
+    <div class="opts">
+      <button id="oSound"></button><button id="oRadio"></button><button id="oQual"></button><button id="oTime"></button><button id="oReset">Ustaw auto na drodze</button><button id="oTow"></button><button id="oWipe">Zacznij grę od nowa</button>
+    </div>
+    <p class="hint" id="stats"></p></div>
+</div>
+
+<div id="shop" class="screen" hidden>
+  <div class="sheet"><header><h2>Mechanik</h2><span id="shopm"></span><button class="x" data-close="shop">Wyjedź</button></header><div class="opts" id="shopl"></div></div>
+</div>
+
+<div id="bill" class="screen" hidden><div class="sheet receipt"><h2 id="bstars"></h2><p id="btext"></p><dl id="brows"></dl><button class="big" id="bok">Jedziemy dalej</button></div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
