@@ -17,6 +17,7 @@ export const NODES = {
   V1: [-880, -260, 1], V2: [-1110, -310, 0], V3: [-1370, -380, 1], V4: [-1430, -220, 0], V5: [-1600, -430, 0],
   K1: [-1090, -545, 0], K2: [-1330, -590, 1],
   Z1: [-1720, -650, 1], Z2: [-1930, -700, 1], Z3: [-1780, -480, 0], Z4: [-1980, -520, 0],
+  L1: [-990, -20, 0], L2: [-1120, 60, 0], L3: [-1480, 72, 0], L4: [-1850, 50, 0], L5: [-1885, -165, 0], L6: [-1660, -158, 0],
   R0: [-2200, -780, 0], R1: [-2460, -790, 0], R2: [-2610, -640, 0], R3: [-2400, -570, 0],
 };
 
@@ -90,7 +91,21 @@ export const EDGES = [
   ['R2', 'R3', { name: 'ul. Legionów Polskich, Rudawa', limit: 50, fill: 'house' }],
   ['R3', 'R1', { name: 'Rynek, Rudawa', limit: 30, fill: 'house' }],
   ['R3', 'Z4', { name: 'droga przez Niegoszowice', limit: 70, fill: 'trees', via: [[-2190, -545]] }],
+  // okolice lotniska
+  ['V2', 'L1', { name: 'ul. Lotnicza, Balice', limit: 70, fill: 'trees', via: [[-1010, -180]] }],
+  ['L1', 'B2', { name: 'ul. Księcia Józefa', limit: 70, fill: 'trees', via: [[-810, 25]] }],
+  ['L1', 'L2', { name: 'ul. Kryspinowska', limit: 50, fill: 'trees' }],
+  ['L2', 'L3', { name: 'ul. Nad Zalewem, Kryspinów', limit: 50, fill: 'house' }],
+  ['L3', 'L4', { name: 'ul. Liszecka, Cholerzyn', limit: 50, fill: 'house' }],
+  ['L4', 'L5', { name: 'ul. Morawicka', limit: 70, fill: 'trees' }],
+  ['L5', 'L6', { name: 'ul. Hangarowa', limit: 50, fill: 'none' }],
+  ['L6', 'V4', { name: 'ul. Cargo', limit: 50, fill: 'none' }],
+  ['L5', 'V5', { name: 'ul. Radarowa', limit: 70, fill: 'trees', via: [[-1770, -330]] }],
 ];
+
+// Pas startowy (oś wschód-zachód) i jezioro: środek, półosie
+export const RUNWAY = { x0: -1815, x1: -1045, z: -56, half: 21 };
+export const LAKES = [[-1310, 165, 118, 50]];
 
 export const RIVER = { half: 26, pts: [[-2900, 420], [-1700, 330], [-1100, 260], [-760, 300], [-480, 330], [-250, 335], [-100, 358], [40, 362], [180, 345], [300, 300], [480, 262], [800, 250], [1300, 330]] };
 
@@ -115,6 +130,13 @@ export const POIS = [
   { id: 'kosciol', name: 'Kościół w Rudawie', area: 'Rudawa', e: 'R3-R1', t: .5, side: 1, w: 52, d: 62, kind: 'church', color: '#7b5a3c' },
   { id: 'mechanik', name: 'Mechanik', area: 'ul. Balicka', e: 'V1-V2', t: .55, side: -1, w: 46, d: 42, kind: 'mechanic', color: '#4d5963' },
   { id: 'lotnisko', name: 'Lotnisko Balice', area: 'Balice', e: 'V3-V4', t: .55, side: -1, w: 112, d: 150, kind: 'airport', color: '#2b6cb0' },
+  { id: 'cargo', name: 'Terminal Cargo', area: 'ul. Cargo, Balice', e: 'L6-V4', t: .5, side: 1, w: 92, d: 58, kind: 'cargo', color: '#c26a1a' },
+  { id: 'hangary', name: 'Hangary', area: 'ul. Hangarowa, Balice', e: 'L5-L6', t: .5, side: 1, w: 104, d: 56, kind: 'hangars', color: '#52708a' },
+  { id: 'hotel', name: 'Hotel przy lotnisku', area: 'Balice', e: 'V3-V4', t: .5, side: 1, w: 46, d: 40, kind: 'hotel', color: '#7a3e8c' },
+  { id: 'parking', name: 'Parking P1', area: 'Balice', e: 'V2-V3', t: .34, side: -1, w: 74, d: 44, kind: 'parking', color: '#2a6fbb', charger: 1 },
+  { id: 'gorka', name: 'Górka spotterów', area: 'Cholerzyn', e: 'L3-L4', t: .3, side: 1, w: 50, d: 44, kind: 'spotters', color: '#5b8a3c' },
+  { id: 'zalew', name: 'Zalew Kryspinów', area: 'Kryspinów', e: 'L2-L3', t: .5, side: -1, w: 96, d: 34, kind: 'beach', color: '#1a93b8' },
+  { id: 'masarnia', name: 'Kiełbasa Lisiecka', area: 'ul. Liszecka', e: 'L3-L4', t: .62, side: -1, w: 34, d: 32, kind: 'sausage', color: '#a33a2a' },
   { id: 'kfc', name: 'KFC', area: 'Opolska', e: 'O1-O2', t: .5, side: 1, w: 54, d: 48, kind: 'kfc', color: '#c4122f' },
   { id: 'apteka', name: 'Apteka', area: 'ul. Królewska', e: 'A1-W1', t: .5, side: 1, w: 26, d: 24, kind: 'pharmacy', color: '#12854a' },
   { id: 'kino', name: 'Kino', area: 'al. Krasińskiego', e: 'A2-A3', t: .5, side: -1, w: 58, d: 48, kind: 'cinema', color: '#b3202c' },
@@ -135,13 +157,14 @@ export const RESERVED = [
   [-115, 188, 62, 56],   // Wawel
   [-450, 0, 118, 92],    // Błonia
   [-690, 130, 60, 60],   // Kopiec Kościuszki
+  [-1430, -56, 400, 30],  // Pas startowy
 ];
 
 export const TOWNS = [
   { name: 'KRAKÓW', e: 'W3-K1', t: .82, dir: -1 }, { name: 'MODLNICZKA', e: 'W3-K1', t: .86, dir: 1 },
   { name: 'ZABIERZÓW', e: 'K2-Z1', t: .56, dir: 1 }, { name: 'ZABIERZÓW', e: 'Z2-R0', t: .15, dir: -1 },
   { name: 'RUDAWA', e: 'Z2-R0', t: .88, dir: 1 }, { name: 'RUDAWA', e: 'R3-Z4', t: .12, dir: -1 },
-  { name: 'BALICE', e: 'V2-V3', t: .5, dir: 1 }, { name: 'KRAKÓW', e: 'V1-V2', t: .9, dir: -1 },
+  { name: 'BALICE', e: 'V2-V3', t: .5, dir: 1 }, { name: 'KRYSPINÓW', e: 'L1-L2', t: .7, dir: 1 }, { name: 'CHOLERZYN', e: 'L2-L3', t: .88, dir: 1 }, { name: 'BALICE', e: 'L4-L5', t: .7, dir: 1 }, { name: 'KRAKÓW', e: 'L1-B2', t: .4, dir: 1 }, { name: 'KRAKÓW', e: 'V1-V2', t: .9, dir: -1 },
 ];
 export const GUIDES = [
   { lines: ['↑ Zabierzów 79', '↑ Rudawa'], e: 'W3-K1', t: .12, dir: 1 },
@@ -149,5 +172,7 @@ export const GUIDES = [
   { lines: ['↑ Bronowice 79', '→ Centrum'], e: 'A1-W1', t: .75, dir: 1 },
   { lines: ['↑ Kraków 79', '→ Balice'], e: 'K2-Z1', t: .12, dir: -1 },
   { lines: ['↑ Centrum', '→ Zakopane'], e: 'W3-O1', t: .12, dir: 1 },
+  { lines: ['↑ Lotnisko', '← Kryspinów'], e: 'V1-V2', t: .8, dir: 1 },
+  { lines: ['↑ Cargo', '→ Terminal'], e: 'L5-L6', t: .2, dir: 1 },
   { lines: ['↑ Nowa Huta', '→ Most Kotlarski'], e: 'MG-GR', t: .6, dir: 1 },
 ];

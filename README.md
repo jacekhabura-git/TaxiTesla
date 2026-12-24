@@ -1,6 +1,6 @@
 # Taxi Teslą po Krakowie
 
-Gra 3D w przeglądarce, na telefon i komputer. Wozisz pasażerów elektryczną taksówką po uproszczonej mapie Krakowa i okolic: od Rynku i Wawelu przez Bronowice, Modlniczkę i Zabierzów aż do Rudawy.
+Gra 3D w przeglądarce, na telefon i komputer. Wozisz pasażerów elektryczną taksówką po uproszczonej mapie Krakowa i okolic: od Rynku i Wawelu przez Bronowice, Modlniczkę i Zabierzów aż do Rudawy, z lotniskiem w Balicach i zalewem w Kryspinowie. Na mapie jest 37 miejsc.
 
 ## Uruchomienie
 
@@ -23,6 +23,7 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 | Mapa i nawigacja | M | dotknięcie minimapy |
 | Kamera, klakson, radio | C, H, R | przyciski |
 | Zlecenia | 1, 2, 3 | dotknięcie |
+| Gang, zadanie gangu | G, 4 | wiersz pod zleceniami |
 | Pauza | Esc | przycisk |
 
 ## Garaż, znaki i radio
@@ -32,11 +33,19 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 - Przy stanie 0% kurs przepada, a laweta zabiera auto do warsztatu (250 zł). Mandaty i koszty napraw można wyłączyć w pauzie.
 - Radio ma trzy stacje: relaks, techno i rock. Muzyka powstaje na żywo w przeglądarce, bez plików i licencji.
 
+## Gangi i nocne wyścigi
+
+- Są trzy gangi: Nocne Obwarzanki, Smocza Brygada i Chmura z Balic. Każdy ma własny bonus, neon pod autem i pięć misji fabularnych, a potem kolejne zlecenia bez końca. Część zadań ma przystanki po drodze, kruchy ładunek albo krótki czas.
+- Za zadania i wyścigi rośnie szacunek, a z nim stopień w gangu i stawki.
+- Członkowie gangu ścigają się z trzema rywalami na trzech trasach. Po ulicach prawie nic wtedy nie jeździ.
+- Między 23 a 5 światła migają na żółto, a ruch jest dużo mniejszy, także poza wyścigami.
+
 ## Pliki
 
 - `js/map.js`: skrzyżowania, ulice i miejsca. Tu przesuwa się i dodaje budynki.
 - `js/places.js`: wygląd budynków charakterystycznych.
 - `js/missions.js`: zlecenia, dialogi, stawki i oceny.
+- `js/gangs.js`: gangi, ich misje, trasy wyścigów i rywale.
 - `js/roads.js`: geometria ulic i wyznaczanie trasy.
 - `js/world.js`: składanie świata, `js/traffic.js`: ruch, światła i piesi, `js/player.js`: fizyka auta.
 - `js/cars.js`: pojazdy i ich cechy, `js/props.js`: przewracane znaki, `js/damage.js`: uszkodzenia, `js/radio.js`: stacje radiowe.
@@ -52,6 +61,8 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 npm test                                             # mapa: ulice, działki, trasy
 python3 -m http.server 8123 & node tests/zielone.cjs   # auta ruszają na zielonym przy 20, 60 i 120 klatkach
 node tests/autopilot.cjs 5 0 van   # autopilot wozi pasażerów (wymaga Playwrighta)
+node tests/gangi.cjs     # gangi, zadania, noc, laweta w wyścigu
+node tests/wyscigi.cjs   # prosty kierowca przejeżdża trasy wyścigów
 ```
 
 Nazwy sklepów i marek należą do ich właścicieli. Gra jest nieoficjalna, a szyldy są uproszczone.

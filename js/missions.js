@@ -28,6 +28,12 @@ export const STORIES = [
   { from: 'jysk', to: 'domy', name: 'Pani Renata z materacem', msg: 'Materac dwuosobowy, twardość średnia. Już go przetestowałam w sklepie, zasnęłam.', end: 'Dziś wreszcie się wyśpię.', need: 'cargo' },
   { from: 'leroy', to: 'szkola', name: 'Woźny Tadeusz', msg: 'Deski na scenę. Jasełka tuż-tuż, a trzej królowie nie mają gdzie stanąć.', end: 'Scena będzie jak w Teatrze Słowackiego.', need: 'cargo', rush: 1 },
   { from: 'obi', to: 'kosciol', name: 'Organista Józef', msg: 'Wiozę drabinę i cztery wiadra farby. Dach przecieka dokładnie nad organami.', end: 'W niedzielę zagram coś dla kierowcy.', need: 'cargo', soft: 1 },
+  { from: 'hotel', to: 'zalew', name: 'Turystka Ingrid', msg: 'W Szwecji kąpiemy się w grudniu. Proszę tylko nie wyłączać ogrzewania.', end: 'Lagom ciepło. Tack!' },
+  { from: 'gorka', to: 'lotnisko', name: 'Spotter Bartek', msg: 'Za kwadrans ląduje coś dużego. Muszę być po drugiej stronie płotu!', end: 'Mam zdjęcie. I pan też jest na nim w tle.', rush: 1 },
+  { from: 'cargo', to: 'm1', name: 'Pan Zenon z cargo', msg: 'Trzy palety zabawek utknęły w odprawie. Zostały tylko te, które grają kolędy.', end: 'Już słyszę „Wśród nocnej ciszy” z bagażnika.', need: 'cargo' },
+  { from: 'hangary', to: 'mechanik', name: 'Mechanik lotniczy Ewa', msg: 'Samoloty naprawiam sama. Ale mój golf to zupełnie inna liga.', end: 'Tam przynajmniej są instrukcje.' },
+  { from: 'parking', to: 'hotel', name: 'Pan z biletem parkingowym', msg: 'Trzy tygodnie postoju. Taniej było kupić drugi samochód.', end: 'Paragon oprawię w ramkę.' },
+  { from: 'masarnia', to: 'dworzec', name: 'Pani Zofia z Liszek', msg: 'Kiełbasa lisiecka dla syna w Warszawie. Pociąg nie poczeka, kiełbasa też nie.', end: 'Pętko dla pana. Należy się.', rush: 1 },
 ];
 const NAMES = ['Pani Krystyna', 'Pan Adam', 'Natalia', 'Pan Wojtek', 'Student Filip', 'Pani Beata', 'Iwona', 'Dawid', 'Pani Danuta', 'Szymon', 'Marta', 'Pan Leszek', 'Turysta Luca', 'Weronika'];
 const LINES = ['Dzień dobry! Pierwszy raz jadę taką cichą taksówką.', 'Proszę jechać, jak pan uważa. Byle nie przez Aleje o szesnastej.', 'Czy to prawda, że ona sama jeździ?', 'Ładna pogoda na kurs, prawda?', 'Jak będzie korek, to opowiem o moim zięciu.', 'Poproszę spokojnie, dopiero jadłam obiad.', 'Ma pan ładowarkę do telefonu? No tak, głupie pytanie.', 'Tylko szybko sprawdzę maile i już nie przeszkadzam.'];

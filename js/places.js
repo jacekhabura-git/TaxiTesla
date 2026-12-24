@@ -225,6 +225,51 @@ export function buildPlace(p, k) {
       b.flat('road', -w / 2, 84, w / 2, d, '#8e9194'); for (let i = 0; i < 9; i++) b.flat('mark', -50 + i * 12, 137, -44 + i * 12, 137.8, '#fff');
       plane(b, 8, 106); solid(8, 106, 34, 28);
     },
+    cargo() {
+      lot('#a3a5a6'); rows(8, .3);
+      box('hall', 0, 36, 82, 11, 28, '#e4e7e9', { topCol: '#aab1b6' }); band(0, 36, 82, 28, 8.4, 1.8, '#c26a1a'); sign(-18, 9.3, 21.5, 26, 1.6, 'BALICE CARGO', { bg: '#c26a1a', fg: '#fff' });
+      for (let i = 0; i < 7; i++) { b.box('flat', -33 + i * 11, 21.9, 6, 4.6, .3, i % 3 ? '#5a646b' : '#22292e'); b.box('flat', -33 + i * 11, 21.4, 6.4, .9, .5, '#e0b52c'); }
+      for (const [x, z, y, c] of [[-38, 14, 0, '#b8442e'], [-38, 14, 2.6, '#2f6da3'], [-31, 14, 0, '#3b8a5a'], [30, 14, 0, '#d08a2a'], [37, 14, 0, '#2f6da3'], [37, 14, 2.6, '#b8442e']]) { b.box('flat', x, z, 6.1, 2.5, 2.4, c, { y, topCol: c }); if (!y) solid(x, z, 6.1, 2.4); }
+      b.flat('road', -w / 2, 51, w / 2, d, '#8e9194');
+    },
+    hangars() {
+      lot('#a3a5a6'); rows(6, .4, 12);
+      for (const [x, c] of [[-33, '#5f8199'], [0, '#8c979f'], [33, '#5f8199']]) {
+        solid(x, 34, 29, 32); const N = 10, P = Array.from({ length: N + 1 }, (_, i) => { const a = i / N * Math.PI; return [x + Math.cos(a) * 14.5, 4 + Math.sin(a) * 9]; });
+        for (let i = 0; i < N; i++) { const [p, q] = [P[i], P[i + 1]]; b.poly('roof', [[p[0], p[1], 50], [p[0], p[1], 18], [q[0], q[1], 18], [q[0], q[1], 50]], c, [[0, 0], [0, 6], [1, 6], [1, 0]]); }
+        const front = [[x + 14.5, 0, 18], [x - 14.5, 0, 18], ...[...P].reverse().map(([a, y]) => [a, y, 18])]; b.poly('flat', front, '#dfe4e7'); b.poly('flat', [[x - 14.5, 0, 50], [x + 14.5, 0, 50], ...P.map(([a, y]) => [a, y, 50])], '#dfe4e7');
+        for (const s of [-1, 1]) b.box('flat', x + s * 14.4, 34, .3, 4, 32, '#dfe4e7'); b.box('flat', x, 17.8, 22, 7.6, .3, x ? '#39444c' : '#1c2328'); if (x) for (let i = 1; i < 5; i++) b.box('flat', x - 11 + i * 4.4, 17.6, .12, 7.5, .2, '#66737c');
+      }
+      sign(0, 9.4, 17.6, 12, 1.8, 'HANGAR 2', { bg: '#1d3a5f', fg: '#fff' });
+    },
+    hotel() {
+      lot('#b3aea5'); rows(7, .6);
+      box('office', 0, 27, 34, 21, 14, '#ece2f0'); b.box('flat', 0, 27, 35, 1, 15, '#7a3e8c', { y: 21 }); b.box('glass', 0, 18.6, 16, 4, 4, '#dfeef5'); solid(0, 18.6, 16, 4); doors(0, 16.5, 4, 3);
+      sign(0, 19, 19.7, 20, 2.6, 'HOTEL BALICE', { bg: '#7a3e8c', fg: '#fff' }); for (const x of [-18, 18]) tree(x, 14, .8); person(5, 13);
+    },
+    parking() {
+      lot('#8f9397'); rows(19, .75); rows(27, .8); rows(40, .85, 0);
+      pylon(-w / 2 + 5, 4, 9, 'P1', { bg: '#1c5fb0', fg: '#fff', size: 116 }, 4, 4); b.box('flat', 8, 2, .3, 1.1, .3, '#d8dde0'); solid(8, 2, .3, .3); b.box('flat', 5, 2, 6, .14, .1, '#d22630', { y: 1 });
+      b.box('flat', 14, 5, 3, 2.7, 2.4, '#f2b61b'); b.box('glass', 14, 3.8, 2.4, 1, .1, '#dfeef5', { y: 1.2 }); solid(14, 5, 3, 2.4);
+    },
+    spotters() {
+      lot('#86a85c', 'patch'); b.flat('paving', -12, -2, 12, 10, '#a7a39b'); rows(6, .6, -10, 10);
+      b.lathe('flat', 0, 28, [[15, 0], [11, 2.6], [6, 4.4], [0, 4.6]], '#6d9a4c', 20); solid(0, 28, 22, 22);
+      for (const [x, z] of [[-14, 14], [-11, 15], [9, 14], [13, 16], [15, 13]]) person(x, z); b.box('flat', -4, 28, 3, .5, .5, '#8c6b4a', { y: 4.6 }); b.cyl(4, 28, .1, 4, 8, '#ddd', 6); b.box('flat', 5.4, 28, 2.6, .7, .06, '#e8622c', { y: 7.2 });
+      sign(-15, 2.2, 6.6, 8, 1.5, 'Punkt widokowy', { bg: '#2c5530', fg: '#fff' }); b.box('flat', -15, 6.8, .2, 2.4, .2, '#6b4e35');
+    },
+    beach() {
+      lot('#ead9a4', 'patch'); b.flat('paving', -w / 2, -2, w / 2, 11, '#a7a39b'); rows(6, .4);
+      box('flat', -32, 19, 12, 3.4, 6, '#f7f3e8', { topCol: '#1a93b8' }); b.box('flat', -32, 15.7, 9, 1.1, .4, '#1a93b8', { y: 2.4 }); sign(-32, 4.3, 15.6, 11, 1.5, 'Bar Plaża', { bg: '#1a93b8', fg: '#fff' });
+      for (const [x, z, c] of [[-14, 21, '#d23b3b'], [-4, 25, '#2f7fbf'], [7, 20, '#f2b61b'], [17, 25, '#3b9a5a'], [28, 21, '#d23b3b']]) { b.cyl(x, z, .06, 0, 2.3, '#eee', 6); b.lathe('flat', x, z, [[1.8, 2], [0, 2.8]], c, 10); b.box('flat', x + 1.6, z, .8, .3, 2, '#f4f4ee'); person(x - 1, z - 2); }
+      box('flat', 38, 24, 1.6, 2.6, 1.6, '#e8622c'); b.box('flat', 38, 24, 2.2, 2, 2.2, '#f4f4ee', { y: 2.6 }); pylon(w / 2 - 6, 4, 8, 'KRYSPINÓW', { bg: '#1a93b8', fg: '#fff' }, 9, 2.6);
+    },
+    sausage() {
+      lot('#b0a698'); rows(6, .5);
+      box('house', 0, 22, 20, 5, 12, '#f5e6c8', { top: null }); b.gable(0, 22, 20, 4.4, 12, 5, '#7c3424', '#f5e6c8', .8); doors(-4, 15.8, 3, 2.6);
+      sign(0, 5.4, 15.4, 15, 1.7, 'Kiełbasa Lisiecka', { bg: '#a33a2a', fg: '#ffe9c4' }); b.box('flat', 5, 15.8, 5, 1.6, .2, '#38474f', { y: 1 });
+      b.cyl(-13, 10, .18, 0, 4, '#6b4e35', 6); b.tube([[-15, 4.4, 10], [-14.2, 3.4, 10], [-13, 3.1, 10], [-11.8, 3.4, 10], [-11, 4.4, 10]], .42, '#a5432c', 8); solid(-13, 10, .5, .5);
+    },
     none() {},
   };
   K[p.kind]();

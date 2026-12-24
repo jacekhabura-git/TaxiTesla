@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { POIS, RESERVED } from '../js/map.js';
 import * as R from '../js/roads.js';
 import { STORIES } from '../js/missions.js';
+import { GANGS, MISSIONS, TRACKS, trackPath } from '../js/gangs.js';
 
 const lots = POIS.map(R.lotOf);
 
@@ -45,8 +46,17 @@ test('między każdą parą miejsc istnieje ciągła trasa', () => {
     for (let i = 1; i < p.length; i++) assert.ok(Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z) < 16, `${a.id}->${b.id} skok ${i}`);
   }
 });
-test('zlecenia specjalne prowadzą między istniejącymi miejscami i obejmują wszystkie 29', () => {
+test('zlecenia specjalne prowadzą między istniejącymi miejscami i obejmują każde miejsce', () => {
   const used = new Set(STORIES.flatMap((s) => [s.from, s.to]));
   for (const id of used) assert.ok(POIS.some((p) => p.id === id), id);
   assert.deepEqual(POIS.map((p) => p.id).filter((id) => !used.has(id)), []);
+});
+
+test('zadania gangów i trasy wyścigów prowadzą po istniejących ulicach', () => {
+  const ids = new Set(POIS.map((p) => p.id));
+  for (const [g, list] of Object.entries(MISSIONS)) { assert.ok(GANGS[g]); assert.equal(list.length, 5); for (const m of list) for (const q of [m.from, ...(m.via || []), m.to]) assert.ok(ids.has(q), `${g}: ${q}`); }
+  for (const t of TRACKS) {
+    const T = trackPath(t); assert.ok(T.len > 1000, t.id);
+    T.path.forEach((p, i) => { assert.ok(Number.isFinite(p.tx) && Number.isFinite(p.tz) && Number.isFinite(T.v[i]), `${t.id}: punkt ${i} bez kierunku`); if (i) assert.ok(Math.hypot(p.x - T.path[i - 1].x, p.z - T.path[i - 1].z) < 16, `${t.id}: przerwa przy ${i}`); });
+  }
 });

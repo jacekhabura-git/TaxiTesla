@@ -1,5 +1,5 @@
 // Geometria dróg, wyszukiwanie najbliższej ulicy i trasy. Bez zależności, działa też w Node (testy).
-import { NODES, EDGES, RIVER } from './map.js';
+import { NODES, EDGES, RIVER, LAKES } from './map.js';
 
 export const WALK = 3.2; // szerokość chodnika
 
@@ -134,7 +134,8 @@ export function riverDist(x, z) {
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
     bd = Math.min(bd, Math.hypot(x - ax - dx * t, z - az - dz * t));
   }
-  return bd - RIVER.half;
+  bd -= RIVER.half; for (const [cx, cz, a, b] of LAKES) bd = Math.min(bd, (Math.hypot((x - cx) / a, (z - cz) / b) - 1) * Math.min(a, b)); // jezioro liczy się jak rzeka
+  return bd;
 }
 
 // Trasa: od (edge, s) z kierunkiem jazdy dir (0 = dowolny) do (edge, s)

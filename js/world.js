@@ -1,6 +1,6 @@
 // Buduje cały świat: ulice, rzekę, zabudowę, zieleń, sygnalizację i miejsca z listy.
 import * as THREE from '../vendor/three.module.min.js';
-import { POIS, RESERVED, TOWNS, GUIDES } from './map.js';
+import { POIS, RESERVED, TOWNS, GUIDES, RUNWAY, LAKES } from './map.js';
 import { nodes, edges, edgeById, at, off, nearest, onRoad, river, riverDist, lotOf, obbOverlap, obbRoadClear, mulberry, WALK } from './roads.js';
 import { Batch } from './batch.js';
 import { makeMaterials, Signs } from './textures.js';
@@ -63,6 +63,16 @@ export function buildWorld(scene, font) {
   };
   ribbon('patch', river.pts, -river.half - 9, river.half + 9, '#a9a27c');
   mats.water.userData.order = -7.5; ribbon('water', river.pts, -river.half, river.half, '#ffffff');
+
+  for (const [cx, cz, a, c] of LAKES) { const el = (k) => Array.from({ length: 40 }, (_, i) => { const t = i / 40 * 6.283, w = 1 + .035 * Math.sin(t * 5) + .03 * Math.sin(t * 3 + 1); return [cx + Math.cos(t) * (a * w + k), cz + Math.sin(t) * (c * w + k)]; }); patchPoly(el(9), '#dccb95'); patchPoly(el(0), '#ffffff', 'water'); }
+  // lotnisko: trawa, pas startowy, droga kołowania i lampy
+  const rwl = []; { const { x0, x1, z, half: H } = RUNWAY, L = x1 - x0, rect = (a, c, d, e, col, m = 'mark') => patchPoly([[a, c], [d, c], [d, e], [a, e]], col, m, 8);
+    rect(x0 - 28, z - 40, x1 + 22, z + 44, '#86a95a', 'patch'); rect(x0, z - H, x1, z + H, '#5b5e63', 'road'); rect(x0 + 60, z - 33, x1 - 90, z - 25, '#7d8186', 'road'); for (const x of [x0 + 64, -1640, -1430, x1 - 98]) rect(x, z - 27, x + 9, z - H + .1, '#7d8186', 'road');
+    for (const x of [-1770, -1585, -1330]) rect(x, z - 46, x + 9, z - 32, '#7d8186', 'road');
+    for (const s of [-1, 1]) rect(x0 + 4, z + s * (H - 1.2) - .3, x1 - 4, z + s * (H - 1.2) + .3, '#f1f1ec'); for (let x = x0 + 60; x < x1 - 70; x += 34) rect(x, z - .45, x + 20, z + .45, '#f1f1ec');
+    for (const [x, d] of [[x0 + 8, 1], [x1 - 8, -1]]) for (let i = -4; i <= 4; i++) if (i) rect(Math.min(x, x + d * 26), z + i * 4 - 1.1, Math.max(x, x + d * 26), z + i * 4 + 1.1, '#f1f1ec'); rect(x0 + 62, z - 29.1, x1 - 92, z - 28.8, '#f2b61b');
+    for (let x = x0; x <= x1; x += L / 26) for (const s of [-1, 1]) rwl.push([x, z + s * (H + 1.5), '#fff3cf']); for (let q = -H + 3; q < H; q += 5) rwl.push([x0 - 3, z + q, '#ff3b30'], [x1 + 3, z + q, '#3fe06a']); for (let x = x0 + 70; x < x1 - 95; x += 24) rwl.push([x, z - 34.5, '#4d8dff']);
+    b.frame(-1700, z + 30, 0, 1); b.cyl(0, 0, .14, 0, 6, '#ddd', 6); b.tube([[0, 5.8, 0], [2.4, 5.6, .3], [4.6, 5, .6]], .55, '#e8622c', 8); }
 
   // --- ulice ---------------------------------------------------------------
   const sub = (e, s0, s1, step = 8) => { const o = [], n = Math.max(1, Math.ceil((s1 - s0) / step)); for (let i = 0; i <= n; i++) { const p = at(e, s0 + (s1 - s0) * i / n); o.push([p.x, p.z]); } return o; };
@@ -269,6 +279,15 @@ export function buildWorld(scene, font) {
     st.forEach((v, i) => { for (const q of [0, 3]) for (let j = 0; j < 3; j++) bulbs.setColorAt(i * 6 + q + j, (j === 0 && v[0] === 'r') || (j === 1 && v.includes('yellow')) || (j === 2 && v === 'green') ? CC[j] : OFFC); }); bulbs.instanceColor.needsUpdate = true;
   }
   const lit = ['old', 'blok', 'house', 'office', 'glass'].map((k) => mats[k]);
-  function setNight(n) { for (const m of lit) m.emissiveIntensity = n * .95; mats.lit.emissiveIntensity = n * .5; pool.opacity = n * .62; bulb.color.set(n > .3 ? '#ffe2ad' : '#d8d8d0'); mats.hill.color.setScalar(1 - n * .6); mats.sign.color.setScalar(1 - n * .08); }
-  return { props, lots, chargers, stops, people, colliders: col, updateSignals, setNight, dragon, stats: { trees: trees.length + pines.length, lamps: lamps.length, placed: placed.length, signs: signs.i } };
+  // światła pasa i samolot, który na zmianę ląduje i startuje
+  const rl = new THREE.InstancedMesh(new THREE.SphereGeometry(.28, 6, 5), new THREE.MeshBasicMaterial({ toneMapped: false }), rwl.length); rwl.forEach(([x, z, c], i) => { D.position.set(x, .3, z); D.rotation.set(0, 0, 0); D.scale.setScalar(1); D.updateMatrix(); rl.setMatrixAt(i, D.matrix); rl.setColorAt(i, new THREE.Color(c)); }); rl.computeBoundingSphere(); scene.add(rl);
+  const wing = (s) => { const g = new THREE.BufferGeometry(), v = [[-3, -.2, 0], [3.4, -.2, 0], [-3.4, .8, s * 17], [-6, .8, s * 17]], t = [0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0]; g.setAttribute('position', new THREE.Float32BufferAttribute(t.flatMap((i) => v[i]), 3)); g.computeVertexNormals(); return g; };
+  const jet = new THREE.Mesh(merge([[new THREE.CapsuleGeometry(1.75, 27, 5, 14).rotateZ(Math.PI / 2), '#f5f6f7'], [new THREE.BoxGeometry(2.2, .7, 2.2).translate(14.2, .9, 0), '#1a232b'], [wing(1), '#dfe3e6'], [wing(-1), '#dfe3e6'], [new THREE.CylinderGeometry(2.6, 5, 6.4, 4, 1).rotateY(Math.PI / 4).scale(.75, 1, .05).translate(-14.4, 4.4, 0), '#c8102e'], [new THREE.BoxGeometry(2.6, .2, 11).translate(-14.4, 1, 0), '#dfe3e6'], ...[-1, 1].flatMap((s) => [[new THREE.CylinderGeometry(1, .8, 3.6, 12).rotateZ(Math.PI / 2).translate(1.6, -1.5, s * 6), '#c8102e'], [new THREE.CylinderGeometry(.5, .5, .5, 10).rotateX(Math.PI / 2).translate(-1, -2.7, s * 2.4), '#17191b']]), [new THREE.CylinderGeometry(.5, .5, .5, 10).rotateX(Math.PI / 2).translate(11, -2.7, 0), '#17191b'], ...Array.from({ length: 18 }, (_, i) => [new THREE.BoxGeometry(.5, .5, 3.56).translate(-10 + i * 1.2, .5, 0), '#33424d'])]), VC); jet.castShadow = true; scene.add(jet);
+  let jt = 20; function updateJet(dt) { // 0..26 lądowanie, 26..34 postój na końcu pasa, 34..60 start, potem przerwa
+    jt = (jt + dt) % 78; const { x0, x1, z } = RUNWAY, G0 = 3.2, E = (x) => Math.max(0, Math.min(1, x)); let x, y, p = 0;
+    if (jt < 26) { const u = jt / 26; x = x1 + 760 - (1 - (1 - u) ** 1.9) * (x1 + 760 - x0 - 50); const d = Math.max(0, x - (x1 - 90)); y = G0 + d * .11; p = d > 0 ? .05 : 0; } else if (jt < 34) { x = x0 + 50; y = G0; } else { const u = (jt - 34) / 26; x = x0 + 50 + u ** 1.9 * 1650; const d = Math.max(0, x - (x0 + 430)); y = G0 + d * d / (d + 260) * .3; p = Math.min(.2, d * .0016); }
+    jet.visible = jt < 60; const back = jt < 26; jet.position.set(x, y, z); jet.rotation.set(0, back ? Math.PI : jt < 34 ? Math.PI * (1 - E((jt - 27) / 6)) : 0, p, 'YXZ');
+    return jet; }
+  function setNight(n) { rl.material.color.setScalar(.35 + n * .65); for (const m of lit) m.emissiveIntensity = n * .95; mats.lit.emissiveIntensity = n * .5; pool.opacity = n * .62; bulb.color.set(n > .3 ? '#ffe2ad' : '#d8d8d0'); mats.hill.color.setScalar(1 - n * .6); mats.sign.color.setScalar(1 - n * .08); }
+  return { updateJet, jet, props, lots, chargers, stops, people, colliders: col, updateSignals, setNight, dragon, stats: { trees: trees.length + pines.length, lamps: lamps.length, placed: placed.length, signs: signs.i } };
 }

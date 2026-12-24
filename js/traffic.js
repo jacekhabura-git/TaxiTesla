@@ -34,7 +34,10 @@ export class Traffic {
     // statyczne sylwetki rysujemy raz
     statics.forEach((p, k) => this.drawPed(this.peds.length + k, p)); D.scale.setScalar(1);
   }
-  phase = (n, A) => signalAt(n, A, this.time);
+  // nocą sygnalizacja miga na żółto: 'blink' znaczy, że nikt nie ma czerwonego
+  phase = (n, A) => (this.night && n.lights ? 'blink' : signalAt(n, A, this.time));
+  lamp = (n, A) => (this.night ? (this.time * 1.5 % 1 < .5 ? 'yellow' : 'off') : signalAt(n, A, this.time));
+  clear() { for (const c of [...this.cars, ...this.peds]) { c.dead = true; c.x = 0; c.z = -9999; c.v = 0; } }
 
   placeCar(c, P, first) {
     for (let k = 0; k < 14; k++) {
@@ -63,9 +66,9 @@ export class Traffic {
   blocked(x, c) { return x.wait || this.peds.some((p) => { if (p.dead || p.mode !== 'cross' || p.x0 !== x) return false; const d = (c.x - p.x) * Math.sin(p.a) + (c.z - p.z) * Math.cos(p.a); return d > -2.2 && d < 7; }); }
 
   update(dt, P) {
-    this.time += dt; this.world.updateSignals(this.phase);
+    this.time += dt; this.world.updateSignals(this.lamp);
     // poza miastem ruch jest rzadszy
-    const fill = nearest(P.x, P.z)?.e.fill, rural = fill === 'house' || fill === 'trees' || fill === 'park'; this.carCap = this.cars.length * (rural ? .55 : 1); this.pedCap = this.peds.length * (fill === 'trees' ? .15 : rural ? .32 : 1);
+    const fill = nearest(P.x, P.z)?.e.fill, rural = fill === 'house' || fill === 'trees' || fill === 'park'; this.carCap = this.cars.length * (rural ? .55 : 1) * (this.race ? .06 : this.night ? .16 : 1); this.pedCap = this.peds.length * (fill === 'trees' ? .15 : rural ? .32 : 1) * (this.race ? 0 : this.night ? .2 : 1);
     for (const [ci, c] of this.cars.entries()) {
       if (ci >= this.carCap && (c.dead || Math.hypot(c.x - P.x, c.z - P.z) > 200)) { c.dead = true; c.x = 0; c.z = -9999; c.v = 0; continue; }
       if (c.dead || Math.hypot(c.x - P.x, c.z - P.z) > 360) { c.dead = !this.placeCar(c, P, this.time < 1); if (c.dead) { c.x = 0; c.z = -9999; continue; } }
@@ -129,7 +132,7 @@ export class Traffic {
         const q = off(e, p.s, p.side * p.lat); p.x = q.x; p.z = q.z; p.a = Math.atan2(q.tx * p.dir, q.tz * p.dir);
       } else if (p.mode === 'wait') {
         moving = false; p.t += dt; const x = p.x0; p.a = Math.atan2(x.tz * p.side, -x.tx * p.side); let go;
-        if (x.node && x.node.lights) go = this.phase(x.node, armOf(x.node, e)) === 'red' && (this.time + x.node.offset + (armOf(x.node, e).group ? CYCLE / 2 : 0)) % CYCLE < 14.5;
+        if (x.node && x.node.lights && !this.night) go = this.phase(x.node, armOf(x.node, e)) === 'red' && (this.time + x.node.offset + (armOf(x.node, e).group ? CYCLE / 2 : 0)) % CYCLE < 14.5;
         else if ((x.run || 0) > 5) go = false; else { x.busy = 1; x.wait = true; const near = (c) => { const dx = x.x - c.x, dz = x.z - c.z, f = dx * c.tx + dz * c.tz; return c.v > 2 && f > -2 && f < 6 + c.v * 1.7 && Math.abs(dx * -c.tz + dz * c.tx) < e.half + 1; }; go = p.t > .8 && (p.t > 3.5 || !this.cars.some(near)) && !near(P); }
         if (go) { p.mode = 'cross'; p.y = p.side * p.lat; p.to = -p.side; p.cv = x.node && x.node.lights ? Math.max(p.v * 1.15, p.lat * 2 / 7.5) : p.v * 1.15; }
       } else if (p.mode === 'cross') {
@@ -149,12 +152,14 @@ export class Traffic {
   }
   // zderzenia gracza z ruchem i pieszymi
   collide(P, circles, on) {
-    for (const c of this.cars) {
+    for (const c of this.rivals ? [...this.cars, ...this.rivals] : this.cars) {
       if (c.dead || Math.abs(c.x - P.x) > 12 || Math.abs(c.z - P.z) > 12) continue;
       const n = Math.max(2, Math.round(c.len / 1.8)), half = c.len / 2 - c.hw;
       for (const [x, z, r] of circles()) for (let i = 0; i < n; i++) {
         const o = -half + 2 * half * i / (n - 1), qx = c.x + c.tx * o, qz = c.z + c.tz * o, dx = x - qx, dz = z - qz, d = Math.hypot(dx, dz) || .01, dep = r + c.hw - d;
-        if (dep > 0) { const nx = dx / d, nz = dz / d, heavy = c.type === 'bus' ? 1 : .7; P.x += nx * dep * heavy; P.z += nz * dep * heavy; c.x -= nx * dep * (1 - heavy); c.z -= nz * dep * (1 - heavy); const vn = (P.vx - c.tx * c.v) * nx + (P.vz - c.tz * c.v) * nz; if (vn < 0) { P.vx -= vn * nx * 1.15; P.vz -= vn * nz * 1.15; if (vn < -1.2) { c.stun = 2.2; c.ox = nx * vn * .45; c.oz = nz * vn * .45; } on('car', -vn, c, { x: x - nx * r, z: z - nz * r, nx, nz }); } }
+        if (dep > 0) { const nx = dx / d, nz = dz / d, heavy = c.type === 'bus' ? 1 : .7; P.x += nx * dep * heavy; P.z += nz * dep * heavy; c.x -= nx * dep * (1 - heavy); c.z -= nz * dep * (1 - heavy); const vn = (P.vx - c.tx * c.v) * nx + (P.vz - c.tz * c.v) * nz; if (vn < 0 && c.skill) { // rywal w wyścigu oddaje połowę pędu i jedzie dalej
+          P.vx -= vn * nx * .6; P.vz -= vn * nz * .6; c.v = Math.max(0, c.v + (nx * c.tx + nz * c.tz) * vn * .6); c.push(nx * vn * .5, nz * vn * .5); on('car', -vn * .6, c, { x: x - nx * r, z: z - nz * r, nx, nz });
+        } else if (vn < 0) { P.vx -= vn * nx * 1.15; P.vz -= vn * nz * 1.15; if (vn < -1.2) { c.stun = 2.2; c.ox = nx * vn * .45; c.oz = nz * vn * .45; } on('car', -vn, c, { x: x - nx * r, z: z - nz * r, nx, nz }); } }
       }
     }
     if (P.speed > 1.5) for (const p of this.peds) { if (p.dead || p.mode === 'dodge') continue; const dx = p.x - P.x, dz = p.z - P.z; if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue; const f = dx * P.tx + dz * P.tz, l = dx * -P.tz + dz * P.tx; if (Math.abs(f - .15) < P.len / 2 + .3 && Math.abs(l) < P.hw + .3) { const s = Math.sign(l) || 1; Object.assign(p, { mode: 'dodge', t: 1, dx: -P.tz * s * 4.5, dz: P.tx * s * 4.5 }); on('ped', P.speed, p); } }
