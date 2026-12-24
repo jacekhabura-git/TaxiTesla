@@ -41,6 +41,10 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 - `js/cars.js`: pojazdy i ich cechy, `js/props.js`: przewracane znaki, `js/radio.js`: stacje radiowe.
 - `vendor/`: three.js 0.170 (MIT), `fonts/`: Barlow (OFL).
 
+## Aplikacja na Androida
+
+`android/build.sh` pakuje grę do jednego pliku APK (Android 8 lub nowszy). Aplikacja nie ma uprawnienia do internetu, więc działa całkiem offline, a postęp zapisuje na telefonie, osobno od wersji w przeglądarce. Przed kolejnym wydaniem zwiększ `versionCode` w `android/AndroidManifest.xml`. Klucz podpisu nie jest w repozytorium. Bez tego samego klucza nie da się zaktualizować zainstalowanej gry.
+
 ## Testy
 
 ```

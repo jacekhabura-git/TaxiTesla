@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="tlo">#1f2f3f</color>
+  <color name="ikona">#f7bd15</color>
+  <style name="Gra" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/tlo</item>
+    <item name="android:statusBarColor">@color/tlo</item>
+    <item name="android:navigationBarColor">@color/tlo</item>
+  </style>
+</resources>
