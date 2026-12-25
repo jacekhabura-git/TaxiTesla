@@ -63,12 +63,12 @@ function makeTesla(env) {
   // szachownica taxi
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 32; const cx = cv.getContext('2d'); cx.fillStyle = '#f4b400'; cx.fillRect(0, 0, 512, 32); cx.fillStyle = '#111'; for (let i = 0; i < 32; i++) cx.fillRect(i * 16, (i % 2) * 16, 16, 16);
   const ct = new THREE.CanvasTexture(cv); ct.colorSpace = THREE.SRGBColorSpace;
-  for (const s of [-1, 1]) { const m = add(new THREE.PlaneGeometry(1.9, .12), new THREE.MeshLambertMaterial({ map: ct })); m.rotation.y = s * Math.PI / 2; m.position.set(.932 * s, .58, -.02); m.castShadow = false; }
+  for (const s of [-1, 1]) { const m = add(new THREE.PlaneGeometry(1.9, .12), new THREE.MeshLambertMaterial({ map: ct })); m.name = 'taxi'; m.rotation.y = s * Math.PI / 2; m.position.set(.932 * s, .58, -.02); m.castShadow = false; }
   // kogut TAXI
   const tc = document.createElement('canvas'); tc.width = 256; tc.height = 80; const tg = tc.getContext('2d'); tg.fillStyle = '#ffcf1f'; tg.fillRect(0, 0, 256, 80); tg.fillStyle = '#111'; tg.font = '800 66px "Barlow Semi Condensed", sans-serif'; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.fillText('TAXI', 128, 44);
   const tt = new THREE.CanvasTexture(tc); tt.colorSpace = THREE.SRGBColorSpace;
   const face = new THREE.MeshStandardMaterial({ map: tt, emissiveMap: tt, emissive: '#fff', emissiveIntensity: .35 }), side = new THREE.MeshStandardMaterial({ color: '#ffcf1f' });
-  const kog = add(new THREE.BoxGeometry(.62, .19, .2), [side, side, side, side, face, face]); kog.position.set(0, 1.56, -.3);
+  const kog = add(new THREE.BoxGeometry(.62, .19, .2), [side, side, side, side, face, face]); kog.position.set(0, 1.56, -.3); kog.name = 'taxi';
   // światła
   const L = (c, i) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: .3 });
   const head = L('#f4f8ff', .5), tail = L('#c4141c', .45), blinkL = L('#ff9a1f', 0), blinkR = L('#ff9a1f', 0);
@@ -89,7 +89,7 @@ function makeTesla(env) {
     for (let i = 0; i < 5; i++) { const s = add(new THREE.BoxGeometry(.015, .2, .045), tyre, sp); const a = i / 5 * Math.PI * 2; s.position.set(o + Math.sign(x) * .012, Math.cos(a) * .13, Math.sin(a) * .13); s.rotation.x = a; }
     wheels.push({ st, sp, front: z > 0 });
   }
-  return { group: g, body, wheels, paint, head, tail, blinkL, blinkR, sign: face, mats: [glass, rim] };
+  return { taxi: body.children.filter((m) => m.name === 'taxi'), group: g, body, wheels, paint, head, tail, blinkL, blinkR, sign: face, mats: [glass, rim] };
 }
 
 // Pojazdy w ruchu: jeden zlany model na typ, kolor nadwozia z instancji
@@ -144,7 +144,7 @@ export function makeVehicle(id, env) {
     add(new THREE.SphereGeometry(.13, 10, 8).scale(.7, id === 'van' || id === 'bus' ? 1.3 : .7, .6).translate((w0 + .1) * s, S.glass[S.glass.length - 1][3] + .12, S.glass[S.glass.length - 1][0] - .45), id === 'klasyk' ? chrome : dark);
     const [lx, ly, lz, lw, tilt] = S.lamp; if (S.round) add(new THREE.CylinderGeometry(.12, .12, .1, 18).rotateX(Math.PI / 2).translate(lx * s, ly, lz), t.head); else { const h = add(box(lw * .45, .15, .12, 0, 0, 0), t.head); h.position.set(lx * s, ly, lz); h.rotation.y = s * tilt; }
     const [tx, ty, tz, tw, th] = S.tail; add(box(tw, S.round ? .16 : th * .7 + .06, .06, tx * s, ty, tz), t.tail); const bl = s > 0 ? t.blinkL : t.blinkR; add(box(.12, .06, .06, lx * s, ly - .17, lz + .02), bl); add(box(tw * .8, .07, .06, tx * s, ty - (S.round ? .13 : .27), tz - .005), bl);
-    const c = document.createElement('canvas'); c.width = 256; c.height = 32; const q = c.getContext('2d'); q.fillStyle = '#f4b400'; q.fillRect(0, 0, 256, 32); q.fillStyle = '#111'; for (let i = 0; i < 16; i++) q.fillRect(i * 16, (i % 2) * 16, 16, 16); const ct = new THREE.CanvasTexture(c); ct.colorSpace = THREE.SRGBColorSpace; const L = (S.wheels[1] - S.wheels[0]) - S.r * 2.6, m = add(new THREE.PlaneGeometry(L, .13), new THREE.MeshLambertMaterial({ map: ct })); m.rotation.y = s * Math.PI / 2; m.position.set((w0 + .004) * s, S.round ? .5 : .78, (S.wheels[0] + S.wheels[1]) / 2); m.castShadow = false;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 32; const q = c.getContext('2d'); q.fillStyle = '#f4b400'; q.fillRect(0, 0, 256, 32); q.fillStyle = '#111'; for (let i = 0; i < 16; i++) q.fillRect(i * 16, (i % 2) * 16, 16, 16); const ct = new THREE.CanvasTexture(c); ct.colorSpace = THREE.SRGBColorSpace; const L = (S.wheels[1] - S.wheels[0]) - S.r * 2.6, m = add(new THREE.PlaneGeometry(L, .13), new THREE.MeshLambertMaterial({ map: ct })); m.name = 'taxi'; m.rotation.y = s * Math.PI / 2; m.position.set((w0 + .004) * s, S.round ? .5 : .78, (S.wheels[0] + S.wheels[1]) / 2); m.castShadow = false;
   }
   const back = S.body[0], front = S.body[S.body.length - 1]; add(box(back[1] * 1.9, S.bumper ? .09 : .2, .12, 0, .42, back[0] - .02), S.bumper ? chrome : dark).name = 'tyl'; add(box(front[1] * 1.9, S.bumper ? .09 : .2, .14, 0, .4, front[0] - .03), S.bumper ? chrome : dark).name = 'przod';
   if (S.doors) { add(box(.025, 1.75, .02, 0, 1.35, -2.69), dark); for (const s of [-1, 1]) add(box(.06, .2, .04, .12 * s, 1.2, -2.7), dark); } if (S.rear) add(box(S.rear[0], S.rear[1], .04, 0, S.rear[2], -2.78), glass);
@@ -152,10 +152,10 @@ export function makeVehicle(id, env) {
     for (const s of [-1, 1]) { add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[.6, 1.42, -1.95], [.6, 1.55, -1.75], [.6, 1.57, -.8], [.6, 1.545, .05], [.6, 1.44, .2]].map(([x, y, z]) => new THREE.Vector3(x * s, y, z))), 24, .022, 6), chrome); add(box(.02, .025, 2.9, .8 * s, .965, -.45), chrome); for (const z of [-1.02, -.02, .74]) add(box(.03, .42, .055, .755 * s, 1.16, z, 0), dark); for (const z of [-.3, .7]) add(box(.02, .03, .2, .945 * s, .83, z), chrome); }
     add(box(.86, .24, .06, 0, .66, 2.42), dark); add(box(.92, .03, .07, 0, .79, 2.4), chrome); for (let i = -6; i <= 6; i++) add(box(.014, .2, .02, i * .064, .66, 2.455), chrome); add(box(1.1, .04, .26, 0, 1.45, -2.05), t.paint); add(box(1.2, .03, .04, 0, .8, -2.44), chrome);
   }
-  const side = new THREE.MeshStandardMaterial({ color: '#ffcf1f' }), k = add(new THREE.BoxGeometry(.62, .19, .2), [side, side, side, side, t.sign, t.sign]); k.position.set(0, S.sign[0], S.sign[1]);
+  const side = new THREE.MeshStandardMaterial({ color: '#ffcf1f' }), k = add(new THREE.BoxGeometry(.62, .19, .2), [side, side, side, side, t.sign, t.sign]); k.position.set(0, S.sign[0], S.sign[1]); k.name = 'taxi';
   const pm = t.body.children.find((m) => m.geometry.parameters?.width === .52).material; for (const [y, z, r] of [[S.plate[1], S.plate[0] - .085, Math.PI], [S.plate[3], S.plate[2] + .055, 0]]) { const m = add(new THREE.PlaneGeometry(.52, .115), pm); m.position.set(0, y, z); m.rotation.y = r; }
   const wheels = []; for (const z of S.wheels) for (const s of [-1, 1]) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(S.wx * s, S.r, z); st.add(sp); g.add(st); add(wheel(S.r, .23, 0, 0, 0, 22), dark, sp); add(wheel(S.r * .62, .02, .115 * s, 0, 0, 16), id === 'klasyk' ? chrome : rim, sp); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, q = add(new THREE.BoxGeometry(.015, S.r * .42, .05), dark, sp); q.position.set(.125 * s, Math.cos(a) * S.r * .34, Math.sin(a) * S.r * .34); q.rotation.x = a; } wheels.push({ st, sp, front: z > 0, r: S.r }); }
-  return { ...t, group: g, body, wheels };
+  return { ...t, taxi: body.children.filter((m) => m.name === 'taxi'), group: g, body, wheels };
 }
 
 // Laweta pomocy drogowej. Długość 8,4 m, przód = +z.

@@ -44,6 +44,7 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 ## Tryb handlarza
 
 - Masz trzy sklepy: w Posądzy, Michałowicach i Świątnikach Górnych. Towar bierzesz z dziesięciu hurtowni w Krakowie.
+- Zaczynasz na placu najbliższego sklepu, a pojazdy są zwykłe: bez napisu TAXI, szachownicy i neonu gangu.
 - Zlecenia są trzy: zamówienie sklepu (od jednej do czterech hurtowni), przewóz między sklepami i dostawa do klienta.
 - Po każdym zleceniu sklepy sprzedają to, co mają na półkach. Puste półki nie zarabiają.
 - Pojazd ogranicza liczbę hurtowni na jedno zlecenie: mały klasyk 1, Tesla i SUV 2, Škoda kombi i mikrobus 3, dostawczy 4.

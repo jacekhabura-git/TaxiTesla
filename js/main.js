@@ -51,7 +51,9 @@ const gang = () => GANGS[save.gang?.id] || {};
 // neon pod autem w kolorze gangu
 const neon = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 7.6).rotateX(-Math.PI / 2), (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), a = g.createRadialGradient(32, 32, 8, 32, 32, 32); a.addColorStop(0, 'rgba(255,255,255,1)'); a.addColorStop(.6, 'rgba(255,255,255,.5)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 64, 64); return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }); })()); neon.position.y = .03; neon.renderOrder = 2;
 const vehicle = (id) => garage[id] || (garage[id] = makeVehicle(id, scene.environment));
-function applyUp() { const { base, comfort, use, h: h2, ...body } = VEHICLES[save.car].phys; car.paint.color.set(paintOf()); for (const b of $('paints').children) b.setAttribute('aria-pressed', b.getAttribute('aria-label') === paintName()); Object.assign(P, body, { h2 }); P.power = base * (save.up.motor ? 1.35 : 1) * (gang().power || 1); neon.material.color.set(gang().color || '#000'); neon.visible = !!save.gang; P.cap = (save.up.battery ? 1.7 : 1) / use; P.comfortK = comfort * (save.up.susp ? .6 : 1); }
+// w handlu auta są zwykłe: bez koguta TAXI, szachownicy i neonu gangu
+const dress = (v) => v.taxi.forEach((m) => { m.visible = !trading(); });
+function applyUp() { const { base, comfort, use, h: h2, ...body } = VEHICLES[save.car].phys; car.paint.color.set(paintOf()); for (const b of $('paints').children) b.setAttribute('aria-pressed', b.getAttribute('aria-label') === paintName()); Object.assign(P, body, { h2 }); P.power = base * (save.up.motor ? 1.35 : 1) * (gang().power || 1); neon.material.color.set(gang().color || '#000'); neon.visible = !!save.gang && !trading(); dress(car); P.cap = (save.up.battery ? 1.7 : 1) / use; P.comfortK = comfort * (save.up.susp ? .6 : 1); }
 // każdy pojazd pamięta swoje uszkodzenia: d = procent, hits = wgniecenia
 const dmg = (id = save.car) => save.dmg[id] || (save.dmg[id] = { d: 0, hits: [] }), wrecks = {}, smoke = new Smoke(scene);
 const wreck = (id = save.car) => { if (wrecks[id]) return wrecks[id]; const w = wrecks[id] = new Wreck(vehicle(id)); for (const h of dmg(id).hits) w.dent(h); w.level(dmg(id).d); return w; };
@@ -94,8 +96,12 @@ function setDest(l, color) { G.dest = l; if (l) { ring.position.set(l.stop.x, 0,
 const routeLen = (a, b) => route({ e: a.edge, s: a.s }, { e: b.edge, s: b.s }).len;
 
 function refreshOffers() { G.offers = trading() ? tradeOffers(save.trade, lots, P, routeLen, CAPACITY[save.car]) : makeOffers(lots, save.done, P, routeLen, VEHICLES[save.car]); renderOffers(); }
-function setMode(m) { if (m === save.mode) return; save.mode = m; G.offers = []; G.waitOffers = .05; store(); renderMode(); if (G.phase === 'free' && G.mode === 'play') { refreshOffers(); if (m === 'trade' && !save.trade.done) say('Hurt i detal', 'Masz trzy sklepy: w Posądzy, Michałowicach i Świątnikach. Zbieraj towar z hurtowni, a sklepy będą sprzedawać.', 8); } }
-function renderMode() { for (const b of document.querySelectorAll('[data-mode]')) { const on = b.dataset.mode === save.mode; b.setAttribute('aria-pressed', on); } }
+// handlarz zaczyna na placu najbliższego sklepu, przodem do ulicy
+function toShop() { const l = SHOP_KEYS.map((s) => lot[s]).sort((a, b) => Math.hypot(a.stop.x - P.x, a.stop.z - P.z) - Math.hypot(b.stop.x - P.x, b.stop.z - P.z))[0], x = 0, z = 10; P.place(l.fx + x * l.nz + z * l.nx, l.fz - x * l.nx + z * l.nz, Math.atan2(-l.nx, -l.nz)); camInit = false; prevSig = null; if (G.mode === 'play') toast(`Zaczynasz pod sklepem: ${SHOPS[l.id].town}`, 'good', 3); }
+const startLabel = () => { $('play').textContent = trading() ? 'Ruszam z towarem' : save.rides || save.state ? 'Wracam na postój' : 'Zaczynam zmianę'; };
+function setMode(m) { if (m === save.mode) return; save.mode = m; applyUp(); if (m === 'trade') { G.free = null; setAP(false); setDest(null); toShop(); } else if (G.mode === 'title') P.place(...START0); G.offers = []; G.waitOffers = .05; store(); renderMode(); if (G.phase === 'free' && G.mode === 'play') { refreshOffers(); if (m === 'trade' && !save.trade.done) say('Hurt i detal', 'Masz trzy sklepy: w Posądzy, Michałowicach i Świątnikach. Zbieraj towar z hurtowni, a sklepy będą sprzedawać.', 8); } }
+const LEAD = $('lead').textContent;
+function renderMode() { for (const b of document.querySelectorAll('[data-mode]')) { const on = b.dataset.mode === save.mode; b.setAttribute('aria-pressed', on); } $('lead').textContent = trading() ? 'Wozisz towar z krakowskich hurtowni do swoich sklepów w Posądzy, Michałowicach i Świątnikach.' : LEAD; if (!$('play').disabled) startLabel(); }
 function renderOffers() {
   const show = G.phase === 'free' && G.offers.length > 0; $('offers').hidden = !show; if (!show) return; $('ocount').textContent = touch ? `${G.offers.length} w pobliżu` : 'klawisze 1 do 3';
   renderGangRow(); $('olist').replaceChildren(...G.offers.map((o, i) => { const b = document.createElement('button'), n = document.createElement('b'), f = document.createElement('span'), s = document.createElement('small'); b.className = 'offer'; n.textContent = o.name; f.className = 'f'; f.textContent = zl(o.fare); s.textContent = o.trade ? `${kindName[o.kind]}: ${[o.from, ...(o.via || []), o.to].map(shortName).join(' → ')}, ${num(o.dist / 1000)} km${o.rush ? ', pilne' : ''}` : `${lot[o.from].name} → ${lot[o.to].name}, ${num(o.dist / 1000)} km${o.rush ? ', pilne' : ''}`; const tag = o.trade ? (o.goods.length > CAPACITY[save.car] ? `nie zmieści się, weź ${bigEnough(o)}` : o.frag ? 'kruchy towar' : '') : o.need ? (VEHICLES[save.car].cargo ? 'meble' : 'meble, tylko dostawczy') : o.group ? 'grupa, mikrobus płaci więcej' : ''; if (tag) s.append(Object.assign(document.createElement('em'), { textContent: tag })); b.append(n, f, s); b.onclick = () => accept(i); return b; }));
@@ -181,7 +187,7 @@ function renderShop() {
 // --- garaż -------------------------------------------------------------------
 const thumbs = {};
 function thumb(id) { // miniatura renderowana z prawdziwego modelu
-  const key = id + paintName(id) + dmg(id).hits.map((h) => h[2]).join(); if (dmg(id).hits.length) wreck(id); if (thumbs[key]) return thumbs[key];
+  dress(vehicle(id)); const key = id + save.mode + paintName(id) + dmg(id).hits.map((h) => h[2]).join(); if (dmg(id).hits.length) wreck(id); if (thumbs[key]) return thumbs[key];
   const v = vehicle(id), S = new THREE.Scene(), C = new THREE.PerspectiveCamera(30, 1.7, .1, 60), par = v.group.parent, pos = v.group.position.clone(), rot = v.group.rotation.y, L = VEHICLES[id].phys.len; S.background = new THREE.Color('#dfe6eb'); S.environment = scene.environment;
   const sun = new THREE.DirectionalLight('#fff', 2.6); sun.position.set(4, 7, 5); S.add(sun, new THREE.HemisphereLight('#fff', '#9aa3a8', 1.6), v.group); v.group.position.set(0, 0, 0); v.group.rotation.y = 0; v.paint.color.set(paintOf(id)); shade.visible = beam.visible = false;
   C.position.set(L * 1.15, L * .55, L * 1.55); C.lookAt(0, .75, 0); renderer.setPixelRatio(1); renderer.setSize(510, 300, false); renderer.render(S, C); thumbs[key] = renderer.domElement.toDataURL('image/jpeg', .86);
@@ -255,7 +261,7 @@ $('paints').replaceChildren(...Object.entries(PAINTS).map(([n, c]) => { const b 
 if (touch) $('keys').textContent = 'Strzałki po lewej skręcają, pedały są po prawej. Przeciągnij palcem, żeby się rozejrzeć. Dotknij mapy, żeby ją powiększyć.';
 
 // --- pętla --------------------------------------------------------------------
-const start = off(edges[0], edges[0].trimA + 34, edges[0].half / 2); P.place(start.x, start.z, Math.atan2(start.tx, start.tz));
+const start = off(edges[0], edges[0].trimA + 34, edges[0].half / 2); const START0 = [start.x, start.z, Math.atan2(start.tx, start.tz)]; P.place(...START0);
 const camP = new THREE.Vector3(), camT = new THREE.Vector3(); let camInit = false;
 function moveCamera(dt) {
   if (G.tow && G.tow.t < G.tow.out) { const [x, y, z] = G.tow.cam; camera.position.set(x, y, z); camera.lookAt(...G.tow.look); camInit = false; return; }
@@ -328,7 +334,7 @@ function restore(s) {
 function saveExit() {
   if (G.race) endRace(); if (G.tow) { toast('Poczekaj, aż laweta skończy'); close('pause'); return; } if (G.phase === 'bill') { close('bill'); endJob(); } snapshot(); store(); audio.c?.suspend();
   if (app) { app.zamknij(JSON.stringify(save)); return; } // aplikacja sama się zamyka
-  close('pause'); setAP(false); for (const k in keys) keys[k] = 0; G.mode = 'title'; P.vx = P.vz = P.v = P.speed = 0; $('hud').hidden = true; $('title').hidden = false; $('play').textContent = 'Wracam na postój'; $('saved').hidden = false; try { window.close(); } catch { /* przeglądarka zamyka tylko okna otwarte przez stronę */ }
+  close('pause'); setAP(false); for (const k in keys) keys[k] = 0; G.mode = 'title'; P.vx = P.vz = P.v = P.speed = 0; $('hud').hidden = true; $('title').hidden = false; startLabel(); $('saved').hidden = false; try { window.close(); } catch { /* przeglądarka zamyka tylko okna otwarte przez stronę */ }
 }
 const rivalCars = [];
 function startRace(t) {
@@ -423,7 +429,7 @@ function loop(t) { requestAnimationFrame(loop); if (manual) return; const raw = 
   // automatyczne zmniejszenie rozdzielczości, gdy telefon nie nadąża
   if (G.mode === 'play' && raw < .5) { slowT = raw > .031 ? slowT + raw : Math.max(0, slowT - raw * 1.5); if (slowT > 3.5) { slowT = 0; if (ratio > .9) { ratio = Math.max(.85, ratio * .78); renderer.setPixelRatio(save.low ? Math.min(1, ratio) : ratio); resize(); } else if (!save.low) { save.low = true; quality(); } } } }
 addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden) { audio.c?.suspend(); snapshot(); store(); } else { last = performance.now(); if (G.mode === 'play') audio.c?.resume(); } });
-restore(save.state); quality(); frame(.016); $('exitT').hidden = !app; $('play').disabled = false; $('play').textContent = save.rides || save.state ? 'Wracam na postój' : 'Zaczynam zmianę';
+restore(save.state); if (trading() && !G.job) toShop(); quality(); frame(.016); $('exitT').hidden = !app; $('play').disabled = false; startLabel();
 $('play').onclick = () => { G.mode = 'play'; $('saved').hidden = true; $('title').hidden = true; hud.phase = null; $('hud').hidden = false; audio.start(); $('view').focus?.(); };
 // po publikacji nowej wersji strony wracamy w to samo miejsce
 window.claude?.hot?.snapshot?.(() => ({ x: P.x, z: P.z, h: P.h, b: P.battery, hour: G.hour }));
