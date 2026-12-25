@@ -1,6 +1,6 @@
 # Taxi Teslą po Krakowie
 
-Gra 3D w przeglądarce, na telefon i komputer. Wozisz pasażerów elektryczną taksówką po uproszczonej mapie Krakowa i okolic: od Rynku i Wawelu przez Bronowice, Modlniczkę i Zabierzów aż do Rudawy, z lotniskiem w Balicach i zalewem w Kryspinowie. Na mapie jest 37 miejsc.
+Gra 3D w przeglądarce, na telefon i komputer. Wozisz pasażerów elektryczną taksówką po uproszczonej mapie Krakowa i okolic: od Rynku i Wawelu przez Bronowice, Modlniczkę i Zabierzów aż do Rudawy, z lotniskiem w Balicach i zalewem w Kryspinowie. Na mapie są 53 miejsca, także w Michałowicach, Posądzy i Świątnikach Górnych.
 
 ## Uruchomienie
 
@@ -24,11 +24,12 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 | Kamera, klakson, radio | C, H, R | przyciski |
 | Zlecenia | 1, 2, 3 | dotknięcie |
 | Gang, zadanie gangu | G, 4 | wiersz pod zleceniami |
+| Taxi albo handlarz | T | przełącznik nad zleceniami |
 | Pauza | Esc | przycisk |
 
 ## Garaż, znaki i radio
 
-- W garażu (przycisk na ekranie startowym, budynek na mapie albo mechanik) wybierasz pojazd: Tesla, dostawczy, mały klasyk, rodzinny SUV lub mikrobus. Meble wożą tylko auta dostawcze, a kursy grupowe lepiej płacą w mikrobusie.
+- W garażu (przycisk na ekranie startowym, budynek na mapie albo mechanik) wybierasz pojazd: Tesla, Škoda kombi, dostawczy, mały klasyk, rodzinny SUV lub mikrobus. Meble wożą tylko auta dostawcze, a kursy grupowe lepiej płacą w mikrobusie.
 - Znaki, tablice i latarnie przewracają się po uderzeniu i uszkadzają auto. Uderzenia gną blachy, tłuką lampy i szyby, auto zwalnia, dymi i ściąga na bok. Naprawia je mechanik.
 - Przy stanie 0% kurs przepada, a laweta zabiera auto do warsztatu (250 zł). Mandaty i koszty napraw można wyłączyć w pauzie.
 - Radio ma trzy stacje: relaks, techno i rock. Muzyka powstaje na żywo w przeglądarce, bez plików i licencji.
@@ -40,12 +41,24 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 - Członkowie gangu ścigają się z trzema rywalami na trzech trasach. Po ulicach prawie nic wtedy nie jeździ.
 - Między 23 a 5 światła migają na żółto, a ruch jest dużo mniejszy, także poza wyścigami.
 
+## Tryb handlarza
+
+- Masz trzy sklepy: w Posądzy, Michałowicach i Świątnikach Górnych. Towar bierzesz z dziesięciu hurtowni w Krakowie.
+- Zlecenia są trzy: zamówienie sklepu (od jednej do czterech hurtowni), przewóz między sklepami i dostawa do klienta.
+- Po każdym zleceniu sklepy sprzedają to, co mają na półkach. Puste półki nie zarabiają.
+- Pojazd ogranicza liczbę hurtowni na jedno zlecenie: mały klasyk 1, Tesla i SUV 2, Škoda kombi i mikrobus 3, dostawczy 4.
+
+## Zapis
+
+Gra zapisuje się sama. „Zapisz i zamknij grę” w pauzie zapamiętuje też miejsce auta, porę dnia i trwający kurs. Aplikacja na Androida się wtedy zamyka, a w przeglądarce trzeba zamknąć kartę samemu.
+
 ## Pliki
 
 - `js/map.js`: skrzyżowania, ulice i miejsca. Tu przesuwa się i dodaje budynki.
 - `js/places.js`: wygląd budynków charakterystycznych.
 - `js/missions.js`: zlecenia, dialogi, stawki i oceny.
 - `js/gangs.js`: gangi, ich misje, trasy wyścigów i rywale.
+- `js/trade.js`: hurtownie, sklepy, zapasy i zlecenia handlarza.
 - `js/roads.js`: geometria ulic i wyznaczanie trasy.
 - `js/world.js`: składanie świata, `js/traffic.js`: ruch, światła i piesi, `js/player.js`: fizyka auta.
 - `js/cars.js`: pojazdy i ich cechy, `js/props.js`: przewracane znaki, `js/damage.js`: uszkodzenia, `js/radio.js`: stacje radiowe.
@@ -62,6 +75,8 @@ npm test                                             # mapa: ulice, działki, tr
 python3 -m http.server 8123 & node tests/zielone.cjs   # auta ruszają na zielonym przy 20, 60 i 120 klatkach
 node tests/autopilot.cjs 5 0 van   # autopilot wozi pasażerów (wymaga Playwrighta)
 node tests/gangi.cjs     # gangi, zadania, noc, laweta w wyścigu
+node tests/handel.cjs    # handel, zapis i wyjście
+node tests/handlarz-jazda.cjs   # autopilot rozwozi towar
 node tests/wyscigi.cjs   # prosty kierowca przejeżdża trasy wyścigów
 ```
 

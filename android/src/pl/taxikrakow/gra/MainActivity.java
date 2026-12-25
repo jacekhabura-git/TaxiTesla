@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -40,8 +41,18 @@ public class MainActivity extends Activity {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return serve(r); }
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
     });
+    web.addJavascriptInterface(new Bridge(), "TaxiApp"); // strona pochodzi tylko z plików aplikacji, obce adresy są zablokowane
     setContentView(web);
     web.loadUrl("https://" + HOST + "/index.html");
+  }
+
+  /** Przycisk „Zapisz i zamknij”. Kopia zapisu trafia też do pamięci aplikacji, bo przeglądarka zapisuje swoją z opóźnieniem. */
+  private class Bridge {
+    @JavascriptInterface public String wczytaj() { return getSharedPreferences("gra", MODE_PRIVATE).getString("zapis", ""); }
+    @JavascriptInterface public void zamknij(String zapis) {
+      getSharedPreferences("gra", MODE_PRIVATE).edit().putString("zapis", zapis).commit();
+      runOnUiThread(new Runnable() { @Override public void run() { finishAndRemoveTask(); } });
+    }
   }
 
   private WebResourceResponse serve(WebResourceRequest r) {

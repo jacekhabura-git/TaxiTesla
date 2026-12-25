@@ -34,6 +34,9 @@ export const STORIES = [
   { from: 'hangary', to: 'mechanik', name: 'Mechanik lotniczy Ewa', msg: 'Samoloty naprawiam sama. Ale mój golf to zupełnie inna liga.', end: 'Tam przynajmniej są instrukcje.' },
   { from: 'parking', to: 'hotel', name: 'Pan z biletem parkingowym', msg: 'Trzy tygodnie postoju. Taniej było kupić drugi samochód.', end: 'Paragon oprawię w ramkę.' },
   { from: 'masarnia', to: 'dworzec', name: 'Pani Zofia z Liszek', msg: 'Kiełbasa lisiecka dla syna w Warszawie. Pociąg nie poczeka, kiełbasa też nie.', end: 'Pętko dla pana. Należy się.', rush: 1 },
+  { from: 'gospodarstwo', to: 'rynek', name: 'Gospodyni Nowakowa', msg: 'Wiozę kapustę na kiermasz. Cztery główki na kolana, reszta do bagażnika.', end: 'Dla pana główka gratis. Kapusty, oczywiście.' },
+  { from: 'budowa', to: 'obi', name: 'Majster Zdzisiek', msg: 'Ktoś zamurował mi poziomicę w ścianie. Kupię nową i udaję, że nic się nie stało.', end: 'Ani słowa kierownikowi.' },
+  { from: 'klodki', to: 'wawel', name: 'Mistrz Alojzy', msg: 'Kłódka do królewskiego skarbca. Klucz mam w drugiej kieszeni, chyba.', end: 'Pasuje! Smok może spać spokojnie.', soft: 1 },
 ];
 const NAMES = ['Pani Krystyna', 'Pan Adam', 'Natalia', 'Pan Wojtek', 'Student Filip', 'Pani Beata', 'Iwona', 'Dawid', 'Pani Danuta', 'Szymon', 'Marta', 'Pan Leszek', 'Turysta Luca', 'Weronika'];
 const LINES = ['Dzień dobry! Pierwszy raz jadę taką cichą taksówką.', 'Proszę jechać, jak pan uważa. Byle nie przez Aleje o szesnastej.', 'Czy to prawda, że ona sama jeździ?', 'Ładna pogoda na kurs, prawda?', 'Jak będzie korek, to opowiem o moim zięciu.', 'Poproszę spokojnie, dopiero jadłam obiad.', 'Ma pan ładowarkę do telefonu? No tak, głupie pytanie.', 'Tylko szybko sprawdzę maile i już nie przeszkadzam.'];
@@ -43,6 +46,7 @@ const GROUP = ['Jest nas siedmioro i wszyscy mówimy naraz.', 'Drużyna szachowa
 const pick = (a) => a[Math.random() * a.length | 0];
 
 export function makeOffers(lots, done, pos, len, veh = {}) {
+  lots = lots.filter((l) => !l.trade); // hurtownie i sklepy ma tryb handlarza
   const by = Object.fromEntries(lots.map((l) => [l.id, l])), out = [], near = (id) => Math.hypot(by[id].stop.x - pos.x, by[id].stop.z - pos.z);
   const open = STORIES.map((s, i) => ({ ...s, story: i })).filter((s) => !done.includes(s.story)).sort((a, b) => near(a.from) - near(b.from));
   // w dostawczym zawsze jest kurs z meblami, w mikrobusie grupa; bez dostawczego najwyżej jedno takie zlecenie

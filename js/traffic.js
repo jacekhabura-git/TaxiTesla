@@ -40,7 +40,7 @@ export class Traffic {
   clear() { for (const c of [...this.cars, ...this.peds]) { c.dead = true; c.x = 0; c.z = -9999; c.v = 0; } }
 
   placeCar(c, P, first) {
-    for (let k = 0; k < 14; k++) {
+    for (let k = 0; k < 50; k++) {
       const e = pick(edges), dir = Math.random() < .5 ? 1 : -1, s0 = dir > 0 ? e.trimA : e.trimB, s1 = e.len - (dir > 0 ? e.trimB : e.trimA) - 12, s = s0 + Math.random() * (s1 - s0), lane = Math.random() * e.lanes | 0;
       if (s1 < s0 + 10) continue;
       const p = lanePos(e, dir, lane, s), d = Math.hypot(p.x - P.x, p.z - P.z);

@@ -30,12 +30,13 @@
     <div class="who"><b id="tname"></b><button id="cancel" aria-label="Anuluj kurs">Anuluj</button></div>
     <div id="tgoal"></div>
     <div class="nums"><span id="tdist"></span><span id="ttime"></span><span id="tfare"></span></div>
-    <div class="comfort" id="cwrap"><span>Komfort</span><div><em id="comf"></em></div></div>
+    <div class="comfort" id="cwrap"><span id="cname">Komfort</span><div><em id="comf"></em></div></div>
     </div>
   </section>
 
   <section id="offers" class="card" hidden>
     <button id="ohead" aria-expanded="true"><b>Zlecenia</b><span id="ocount"></span></button>
+    <div class="modes" id="omode" role="group" aria-label="Tryb gry"><button data-mode="taxi">Taxi</button><button data-mode="trade">Handlarz</button></div>
     <div id="olist"></div>
     <button id="ogang" class="offer"></button>
   </section>
@@ -67,8 +68,10 @@
     <h1><span>Taxi Teslą</span> po Krakowie</h1>
     <p>Wieziesz ludzi od Rynku przez Bronowice i Zabierzów aż do Rudawy. Prąd w baterii, pasażer z tyłu, światła przed tobą.</p>
     <div class="paints" id="paints" role="group" aria-label="Kolor auta"></div>
-    <div class="start"><button id="play" class="big" disabled>Wczytuję miasto…</button><button id="gTitle" class="big alt">Garaż</button></div>
-    <p class="keys" id="keys">Strzałki lub WASD: jazda. Spacja: ręczny. F: autopilot. M: mapa. C: kamera. H: klakson. R: radio. G: gang.</p>
+    <div class="modes" role="group" aria-label="Tryb gry"><button data-mode="taxi">Taxi</button><button data-mode="trade">Handlarz</button></div>
+    <p id="saved" hidden>Gra zapisana. Możesz zamknąć tę kartę.</p>
+    <div class="start"><button id="play" class="big" disabled>Wczytuję miasto…</button><button id="gTitle" class="big alt">Garaż</button><button id="exitT" class="big alt" hidden>Zamknij grę</button></div>
+    <p class="keys" id="keys">Strzałki lub WASD: jazda. Spacja: ręczny. F: autopilot. M: mapa. C: kamera. H: klakson. R: radio. G: gang. T: taxi albo handel.</p>
   </div>
 </div>
 
@@ -81,7 +84,7 @@
 <div id="pause" class="screen" hidden>
   <div class="sheet"><header><h2>Pauza</h2><button class="x" data-close="pause">Wróć do jazdy</button></header>
     <div class="opts">
-      <button id="oSound"></button><button id="oRadio"></button><button id="oQual"></button><button id="oTime"></button><button id="oReset">Ustaw auto na drodze</button><button id="oGang"></button><button id="oCost"></button><button id="oTow"></button><button id="oWipe">Zacznij grę od nowa</button>
+      <button id="oExit" class="exit">Zapisz i zamknij grę</button><button id="oTrade"></button><button id="oSound"></button><button id="oRadio"></button><button id="oQual"></button><button id="oTime"></button><button id="oReset">Ustaw auto na drodze</button><button id="oGang"></button><button id="oCost"></button><button id="oTow"></button><button id="oWipe">Zacznij grę od nowa</button>
     </div>
     <p class="hint" id="stats"></p></div>
 </div>
@@ -96,6 +99,10 @@
 
 <div id="gang" class="screen" hidden>
   <div class="sheet mid"><header><h2 id="gname">Gangi taksówkarskie</h2><button class="x" data-close="gang">Zamknij</button></header><div id="gbody"></div></div>
+</div>
+
+<div id="trade" class="screen" hidden>
+  <div class="sheet mid"><header><h2>Twoje sklepy</h2><button class="x" data-close="trade">Zamknij</button></header><div class="modes" role="group" aria-label="Tryb gry"><button data-mode="taxi">Taxi</button><button data-mode="trade">Handlarz</button></div><div id="tbodyT"></div></div>
 </div>
 
 <div id="bill" class="screen" hidden><div class="sheet receipt"><h2 id="bstars"></h2><p id="btext"></p><dl id="brows"></dl><button class="big" id="bok">Jedziemy dalej</button></div></div>

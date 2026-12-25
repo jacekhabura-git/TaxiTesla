@@ -270,6 +270,50 @@ export function buildPlace(p, k) {
       sign(0, 5.4, 15.4, 15, 1.7, 'Kiełbasa Lisiecka', { bg: '#a33a2a', fg: '#ffe9c4' }); b.box('flat', 5, 15.8, 5, 1.6, .2, '#38474f', { y: 1 });
       b.cyl(-13, 10, .18, 0, 4, '#6b4e35', 6); b.tube([[-15, 4.4, 10], [-14.2, 3.4, 10], [-13, 3.1, 10], [-11.8, 3.4, 10], [-11, 4.4, 10]], .42, '#a5432c', 8); solid(-13, 10, .5, .5);
     },
+    wholesale() {
+      lot(); rows(7, .4, 6); const W = w - 12, dz = d - 15, f = dz - 9.2; box('hall', 0, dz, W, 9, 18, '#e8eaeb', { topCol: '#a9afb3' }); band(0, dz, W, 18, 6.6, 1.9, p.color);
+      sign(0, 7.6, f - .5, Math.min(W - 6, 30), 1.7, p.name.toUpperCase(), { bg: p.color, fg: '#fff' }); for (const x of [-W / 2 + 6, -W / 2 + 14]) { b.box('flat', x, f, 6, 4.2, .3, '#56616a'); b.box('flat', x, f - .5, 6.4, .9, .6, '#e0b52c'); }
+      doors(W / 2 - 7, f, 5, 3); pylon(-w / 2 + 4, 3, 8, 'HURT', { bg: p.color, fg: '#fff' }, 6, 2.4);
+      const z = f - 8, pal = (x, h, c, n = 1) => { b.box('flat', x, z, 2.6, .25, 2.2, '#a67c4a'); for (let i = 0; i < n; i++) b.box('flat', x, z, 2.4 - i * .1, h / n - .06, 2, Array.isArray(c) ? c[i % c.length] : c, { y: .25 + i * h / n }); solid(x, z, 2.6, 2.2); };
+      const T = {
+        metal() { for (const [x, c] of [[-16, '#8b979f'], [-6, '#a5552f']]) { for (let r = 0; r < 3; r++) for (let i = 0; i < 5 - r; i++) b.tube([[x - 4, .45 + r * .72, z - 1.8 + i * .85 + r * .42], [x + 4, .45 + r * .72, z - 1.8 + i * .85 + r * .42]], .38, c, 8); solid(x, z, 8, 4.4); } pal(4, 1.4, ['#6d7880', '#9aa5ac'], 3); },
+        rtv() { for (const [x, h, c] of [[-18, 2.6, '#f5f6f7'], [-14, 1.8, ['#c79a62', '#d8b07a']], [-9, 2.6, '#cfd5d9'], [-5, 2.2, ['#c79a62', '#b98a54']], [1, 1.7, '#1f262b']]) pal(x, h, c, Array.isArray(c) ? 3 : 1); },
+        elektro() { for (const [x, c] of [[-14, '#d23b2f'], [-9, '#1f262b'], [-4, '#e0b52c'], [2, '#2f6da3']]) { b.lathe('flat', x, z, [[1.9, 0], [1.9, .25], [1.2, .26], [1.2, 1.7], [1.9, 1.72], [1.9, 1.95], [0, 1.95]], '#b98a54', 16); b.cyl(x, z, 1.45, .3, 1.65, c, 16); solid(x, z, 3, 3); } },
+        chemia() { ['#1c5fb0', '#1c5fb0', '#d23b2f', '#3b9a5a', '#1c5fb0', '#e0b52c'].forEach((c, i) => { for (const o of [0, 1.5]) { b.lathe('flat', -17 + i * 1.7, z + o, [[.65, 0], [.65, 1.5], [.5, 1.6], [0, 1.6]], c, 12); } }); solid(-12.7, z + .7, 10.5, 3); pal(-3, 1.5, ['#f4f6f6', '#7fd0cc'], 3); pal(1, 1.5, ['#f3a6c4', '#f4f6f6'], 3); },
+        farby() { ['#d23b2f', '#e88a1a', '#f2cf2e', '#3b9a5a', '#2f7fbf', '#7a52a5'].forEach((c, i) => { b.cyl(-15 + i * 1.6, z, .65, 0, 1.1, '#e9ebec', 12); b.cyl(-15 + i * 1.6, z, .58, 1.1, 1.16, c, 12); }); solid(-11, z, 9.6, 1.4); b.lathe('flat', 2, z - 1, [[2, 0], [2.3, 4.4]], '#f2f3f4', 20); b.lathe('flat', 2, z - 1, [[2.36, 3.3], [2.4, 4.5], [0, 4.5]], p.color, 20); for (const [a, h] of [[.4, 1.6], [1.2, 2.4], [2.2, 1.2], [3.6, 2], [5, 1.5]]) b.box('flat', 2 + Math.cos(a) * 2.22, z - 1 + Math.sin(a) * 2.22, .5, h, .5, p.color, { y: 3.4 - h }); solid(2, z - 1, 4.4, 4.4); },
+        hydro() { for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) b.tube([[-18, .5 + r * .85, z - 1.4 + i + r * .5], [-10, .5 + r * .85, z - 1.4 + i + r * .5]], .46, r % 2 ? '#e8873a' : '#3f93d2', 10); solid(-14, z, 8, 4); b.box('flat', -5, z, 3.4, 1, 1.7, '#fff'); b.box('flat', -5, z, 2.9, .05, 1.2, '#8fc3e0', { y: 1 }); solid(-5, z, 3.4, 1.7); b.tube([[1, 0, z], [1, 3.4, z], [1.4, 4, z], [2.6, 4, z], [3, 3.5, z], [3, 3, z]], .42, '#c7ced3', 10); b.box('flat', 1.6, z, 1.6, .3, .3, '#c7ced3', { y: 4.7 }); solid(1, z, 1, 1); },
+        bhp() { for (let i = 0; i < 6; i++) { const x = -17 + i * 1.7; b.lathe('flat', x, z, [[.6, 0], [.6, .1], [.4, .1], [.08, 1.4]], '#f0641e', 10); b.lathe('flat', x, z, [[.29, .62], [.2, .95]], '#fff', 10); } b.tube([[0, 0, z], [0, 5, z]], .35, '#b98a54', 8); b.box('flat', .3, z, 3.4, 1.5, 1.3, '#59646c', { y: 4.6 }); b.dome(-5, z, 1.5, .2, '#f2c81e'); b.cyl(-5, z, 1.8, .1, .3, '#f2c81e', 18); solid(-5, z, 3, 3); solid(0, z, 1, 1); },
+        szklo() { b.lathe('flat', 1, z - 1, [[2.4, .1], [2.5, 2.6], [2.65, 2.7]], '#c23b2f', 20); b.lathe('flat', 1, z - 1, [[2.6, 2.7], [1.6, 3.3], [.3, 3.5], [.35, 3.9], [0, 4]], '#e8eaeb', 20); for (const s of [-1, 1]) b.box('flat', 1 + s * 2.9, z - 1, .9, .3, 1.1, '#22292e', { y: 2 }); solid(1, z - 1, 5, 5); pal(-14, 1.7, ['#c79a62', '#d8b07a'], 3); pal(-10, 1.5, ['#bfe3ee', '#dff1f6'], 3); pal(-6, 1.7, ['#c79a62', '#d8b07a'], 3); },
+        ogrod() { b.box('glass', -9, z, 16, 2.6, 5, '#d8f0dc', { top: null }); b.gable(-9, z, 16, 1.6, 5, 2.6, '#bfe0c8', '#d8f0dc', .1); solid(-9, z, 16, 5); for (let i = 0; i < 5; i++) { b.cyl(2 + i * 2, z, .5, 0, .7, '#a5552f', 10); b.dome(2 + i * 2, z, .75, .8, ['#4d8a35', '#6da34a', '#3d7a3a'][i % 3], 'flat', 1.5); } solid(6, z, 9.5, 1.2); },
+      }; T[p.good]();
+    },
+    flowers() {
+      lot('#b4aea3'); rows(7, .6); b.box('flat', 0, 33, 58, .5, 30, '#e9f2ea', { y: 5.4, topCol: '#d14b8f' }); for (const x of [-28, -14, 0, 14, 28]) for (const z of [19, 47]) { b.cyl(x, z, .25, 0, 5.4, '#e8eaeb', 8); solid(x, z, .5, .5); }
+      sign(0, 6.6, 17.8, 30, 2.2, 'GIEŁDA KWIATOWA', { bg: '#d14b8f', fg: '#fff' }); const C = ['#e2334d', '#f7c62f', '#f08ab8', '#ffffff', '#9a5bd0', '#f0802a', '#ff5d8f'];
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 2; k++) { const x0 = -24 + k * 26, z = 22 + r * 7; b.box('flat', x0 + 11, z, 22, .7, 2.2, '#8c6b4a'); solid(x0 + 11, z, 22, 2.2); for (let i = 0; i < 11; i++) { const c = C[(i + r * 3 + k) % 7]; b.dome(x0 + 1 + i * 2, z, .8, .7, '#4d8a35', 'flat', .8); for (const [a, q] of [[-.4, -.3], [.35, .3], [.1, -.5], [-.2, .5]]) b.dome(x0 + 1 + i * 2 + a, z + q, .33, 1.15, c, 'flat', 1); } }
+      for (const [x, z] of [[-26, 15], [-9, 15.5], [6, 14.6], [21, 15], [1, 26], [1, 38]]) person(x, z); pylon(w / 2 - 5, 3, 9, 'KWIATY', { bg: '#d14b8f', fg: '#fff' }, 8, 2.6);
+    },
+    shop() {
+      lot('#a9a59c'); rows(7, .45, -4); box('house', 0, 27, 32, 5.4, 14, '#f4ead2', { top: null }); b.gable(0, 27, 32, 4.6, 14, 5.4, '#7c3b2b', '#f4ead2', .8);
+      b.box('glass', -6, 19.8, 17, 2.8, .3, '#dfeef5', { y: .5 }); doors(9, 19.8, 4, 2.8); b.box('flat', 0, 18.9, 30, .25, 2.2, p.color, { y: 3.5 }); sign(0, 4.6, 19.6, 25, 1.7, 'SKLEP PRZEMYSŁOWY', { bg: p.color, fg: '#fff' });
+      pylon(w / 2 - 4, 3, 7, p.area.split(', ')[1], { bg: p.color, fg: '#fff' }, 7.4, 2); person(5, 16.5);
+      for (const [i, c] of ['#d23b2f', '#2f7fbf', '#e0b52c', '#3b9a5a'].entries()) b.lathe('flat', -14 + i * 1.2, 17.2, [[.35, 0], [.5, .8]], c, 10); b.box('flat', -8.5, 17.6, 1.6, .5, 1, '#3b9a5a', { y: .5 }); b.cyl(-9.6, 17.6, .35, 0, .5, '#22292e', 10); b.tube([[-2, 0, 18.2], [-1.6, 4, 19.4]], .07, '#c9ced2', 5); b.tube([[-1.2, 0, 18.2], [-.8, 4, 19.4]], .07, '#c9ced2', 5);
+    },
+    farm() {
+      lot('#93ab62', 'patch'); b.flat('paving', -8, -2, 8, 34, '#b3a07c'); box('house', -20, 20, 14, 4, 10, '#f3e3c3', { top: null }); b.gable(-20, 20, 14, 4.4, 10, 4, '#9c3f2a', '#f3e3c3', .7); b.box('flat', -20, 14.8, 1.8, 2.4, .3, '#6b4a33');
+      box('flat', 18, 32, 20, 6, 14, '#a5402f', { top: null }); b.gable(18, 32, 20, 5, 14, 6, '#5a4a40', '#a5402f', .8); b.box('flat', 18, 24.8, 7, 4.8, .3, '#f4efe4'); b.box('flat', 18, 24.6, 6.2, 4, .3, '#7c2f22');
+      b.lathe('flat', 2, 44, [[3.4, 0], [3.4, 11]], '#cfd5d9', 16); b.dome(2, 44, 3.4, 11, '#9fa9b0', 'flat', .7); solid(2, 44, 6, 6); b.box('flat', -3, 24, 1.5, 1.1, 2.6, '#c8392b', { y: .7 }); b.box('flat', -3, 25.4, 1.6, 2.2, 1.6, '#c8392b', { y: .9 }); for (const s of [-1, 1]) { b.tube([[-3 + s * .8, .9, 25.4], [-3 + s * 1.3, .9, 25.4]], .9, '#1d2124', 14); b.tube([[-3 + s * .7, .5, 23.3], [-3 + s * 1.05, .5, 23.3]], .5, '#1d2124', 12); } solid(-3, 24.6, 2.8, 4);
+      for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) b.dome(-28 + i * 1.9, 36 + r * 3.4, .6, .1, '#7fb04a', 'flat', .8); sign(-12, 2.2, 3.6, 9, 1.3, 'Gospodarstwo Nowaków', { bg: '#7a4a1c', fg: '#fff', weight: 700 }); b.box('flat', -12, 3.8, .2, 1.6, .2, '#6b4e35'); person(-10, 18); tree(-28, 10, 1); tree(28, 12, 1);
+    },
+    site() {
+      lot('#b89a6c', 'patch'); rows(6, .3, 8); box('flat', -8, 30, 24, .4, 16, '#b9bcbd'); for (const y of [0, 3.4, 6.8]) { if (y < 6.8) for (const x of [-19, -12, -4, 3]) for (const z of [23, 30, 37]) b.box('flat', x, z, .6, 3.4, .6, '#c6c9ca', { y }); b.box('flat', -8, 30, 24, .4, 16, '#b9bcbd', { y: y + .1 }); } b.box('flat', -14, 37, 11, 3, .5, '#c4694a', { y: 7.2 }); solid(-8, 30, 24, 16);
+      b.cyl(17, 34, .6, 0, 26, '#f2b61b', 8); b.box('flat', 7, 34, 38, .9, .9, '#f2b61b', { y: 26 }); b.box('flat', 25, 34, 3, 2.4, 2, '#8b9298', { y: 24 }); b.box('flat', 17, 34, 1.6, 2, 1.6, '#e8eaeb', { y: 24 }); b.cyl(-5, 34, .06, 16, 26, '#333', 5); b.box('flat', -5, 34, 3, .8, 1.4, '#c4694a', { y: 15.2 }); solid(17, 34, 3, 3);
+      for (const [x, z] of [[8, 16], [11, 16], [8, 19]]) { b.box('flat', x, z, 2.2, 1.3, 1.6, '#c4694a'); solid(x, z, 2.2, 1.6); } b.lathe('flat', 20, 20, [[4, 0], [0, 2.6]], '#d8c18c', 14); solid(20, 20, 5, 5); sign(-20, 3, 5.6, 9, 2.4, 'PLAC BUDOWY', { bg: '#f2b61b', fg: '#20242a' }); b.box('flat', -20, 5.8, .2, 2, .2, '#6b4e35'); person(2, 16); person(-22, 18);
+    },
+    padlocks() {
+      lot('#a9a18f'); rows(6, .4, -2); box('house', 3, 25, 24, 4.6, 12, '#efe0bd', { top: null }); b.gable(3, 25, 24, 4.4, 12, 4.6, '#6d4a35', '#efe0bd', .7); doors(9, 18.8, 3, 2.6); b.box('glass', -1, 18.8, 9, 1.8, .3, '#dfeef5', { y: 1 }); sign(3, 4.1, 18.5, 17, 1.4, 'WARSZTAT KŁÓDEK', { bg: '#8a6d2f', fg: '#fff' });
+      b.box('flat', -14, 12, 4.6, 4, 1.6, '#d9a93a', { y: .6 }); b.box('flat', -14, 12, 5, .6, 2, '#8b8f92'); b.tube([[-15.5, 4.4, 12], [-15.5, 6, 12], [-14.9, 7.2, 12], [-14, 7.6, 12], [-13.1, 7.2, 12], [-12.5, 6, 12], [-12.5, 4.4, 12]], .4, '#c7ced3', 10); b.cyl(-14, 11.1, .01, 0, .01, '#222'); b.box('flat', -14, 11.1, .5, 1.5, .1, '#22292e', { y: 1.6 }); b.box('flat', -14, 11.1, 1, .8, .1, '#22292e', { y: 2.8 }); solid(-14, 12, 5, 2); person(5, 15);
+    },
     none() {},
   };
   K[p.kind]();

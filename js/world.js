@@ -1,6 +1,6 @@
 // Buduje cały świat: ulice, rzekę, zabudowę, zieleń, sygnalizację i miejsca z listy.
 import * as THREE from '../vendor/three.module.min.js';
-import { POIS, RESERVED, TOWNS, GUIDES, RUNWAY, LAKES } from './map.js';
+import { POIS, RESERVED, TOWNS, GUIDES, RUNWAY, LAKES, BOUNDS } from './map.js';
 import { nodes, edges, edgeById, at, off, nearest, onRoad, river, riverDist, lotOf, obbOverlap, obbRoadClear, mulberry, WALK } from './roads.js';
 import { Batch } from './batch.js';
 import { makeMaterials, Signs } from './textures.js';
@@ -48,13 +48,18 @@ export function buildWorld(scene, font) {
   const pylon = (x, z, h, text, o, w, sh) => { b.box('flat', x, z, .7, h - sh - .3, .7, '#7b8085'); b.box('flat', x, z, w + .3, sh + .3, .5, '#e9e9e6', { y: h - sh - .3 }); sign(x, h - sh / 2 - .15, z - .3, w, sh, text, o); sign(x, h - sh / 2 - .15, z + .3, w, sh, text, o, true); solid(x, z, .8, .8); };
 
   // --- teren -------------------------------------------------------------
-  { const s = 2700, cx = -800, cz = -120; b.world('grass', [[cx - s, 0, cz + s], [cx + s, 0, cz + s], [cx + s, 0, cz - s], [cx - s, 0, cz - s]], '#7d9c58', [[0, 0], [90, 0], [90, 90], [0, 90]]); }
+  const MX = (BOUNDS.x0 + BOUNDS.x1) / 2, MZ = (BOUNDS.z0 + BOUNDS.z1) / 2; { const s = 3600, cx = MX, cz = MZ; b.world('grass', [[cx - s, 0, cz + s], [cx + s, 0, cz + s], [cx + s, 0, cz - s], [cx - s, 0, cz - s]], '#7d9c58', [[0, 0], [120, 0], [120, 120], [0, 120]]); }
   const patchPoly = (pts, c, mat = 'patch', sc = 34) => { let A = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; A += p[0] * q[1] - q[0] * p[1]; }); if (A > 0) pts = [...pts].reverse(); b.world(mat, pts.map(([x, z]) => [x, 0, z]), c, pts.map(([x, z]) => [x / sc, z / sc])); };
   // pola uprawne na zachodzie
   for (let i = 0; i < 330; i++) {
     const x = -2750 + rnd() * 2050, z = -900 + rnd() * 1400, w = 35 + rnd() * 70, d = 60 + rnd() * 90, a = .25 + rnd() * .2, c = Math.cos(a), s = Math.sin(a);
     if (z > 60 && x > -900) continue;
     patchPoly([[-w, -d], [w, -d], [w, d], [-w, d]].map(([p, q]) => [x + (p * c - q * s) / 2, z + (p * s + q * c) / 2]), pick(['#c9b45d', '#b9a24c', '#8fa84e', '#6f9446', '#a3b45e', '#d6c46f', '#7f8f4a', '#977c50']));
+  }
+  // pola na północy, wschodzie i południu
+  for (const [x0, x1, z0, z1, n] of [[-150, 1850, -1350, -640, 170], [1080, 1860, -640, 190, 80], [-650, 800, 640, 1300, 110]]) for (let i = 0; i < n; i++) {
+    const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0), w = 40 + rnd() * 70, d = 60 + rnd() * 90, a = -.2 + rnd() * .4, c = Math.cos(a), s = Math.sin(a);
+    patchPoly([[-w, -d], [w, -d], [w, d], [-w, d]].map(([p, q]) => [x + (p * c - q * s) / 2, z + (p * s + q * c) / 2]), pick(['#c9b45d', '#8fa84e', '#6f9446', '#a3b45e', '#d6c46f', '#7f8f4a', '#977c50', '#7da04a']));
   }
   // rzeka
   const ribbon = (mat, pts, l, r, c) => { // l, r: przesunięcia w prawo od osi
@@ -220,10 +225,10 @@ export function buildWorld(scene, font) {
   const free = (x, z, m) => { const n = nearest(x, z); return (!n || n.edgeDist > m) && riverDist(x, z) > 6 && !placed.some((q) => { const dx = x - q.x, dz = z - q.z; if (Math.abs(dx) > 90 || Math.abs(dz) > 90) return false; return Math.abs(dx * q.nz - dz * q.nx) < q.hw + 1.5 && Math.abs(dx * q.nx + dz * q.nz) < q.hd + 1.5; }) && !reserved.some((q) => Math.abs(x - q.x) < q.hw && Math.abs(z - q.z) < q.hd); };
   for (const e of edges) if (['trees', 'park'].includes(e.fill)) for (let s = e.trimA; s < e.len - e.trimB; s += e.fill === 'park' ? 11 : 8) for (const sd of [-1, 1]) { const p = off(e, s + rnd() * 4, sd * (e.half + (e.fill === 'park' ? 4.6 : 6 + rnd() * 30))); if (rnd() < (e.fill === 'park' ? .9 : .5) && (e.fill === 'park' ? !onRoad(p.x, p.z, 4) && !placed.some((q) => obbOverlap(q, { x: p.x, z: p.z, nx: 0, nz: 1, hw: 1, hd: 1 })) : free(p.x, p.z, 4.5))) addTree(p.x, p.z, 1 + rnd() * .5, e.fill === 'trees' && rnd() < .35); }
   // Las Zabierzowski, skałki i kępy drzew
-  for (const [x, z, r, n, pine] of [[-1540, -760, 90, 130, .6], [-1860, -620, 42, 40, .4], [-2070, -650, 62, 80, .5], [-2060, -430, 70, 90, .6], [-1180, -440, 60, 60, .3], [-980, -400, 45, 40, .2], [-2330, -690, 45, 40, .3], [-2320, -880, 90, 90, .6], [-1200, -200, 110, 110, .5], [-760, 20, 60, 60, .2], [-1000, -80, 110, 100, .4], [-1700, -250, 90, 80, .5], [-900, -640, 80, 60, .3], [300, 570, 110, 80, .2], [-650, 480, 120, 90, .3], [900, 200, 90, 50, .2], [620, -30, 60, 36, .1], [200, 20, 20, 8, 0], [-2650, -820, 80, 70, .6], [-2560, -480, 80, 70, .6]]) for (let i = 0; i < n; i++) { const a = rnd() * 6.283, q = Math.sqrt(rnd()) * r, X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (free(X, Z, 4)) addTree(X, Z, 1 + rnd() * .7, rnd() < pine); }
+  for (const [x, z, r, n, pine] of [[-1540, -760, 90, 130, .6], [-1860, -620, 42, 40, .4], [-2070, -650, 62, 80, .5], [-2060, -430, 70, 90, .6], [-1180, -440, 60, 60, .3], [-980, -400, 45, 40, .2], [-2330, -690, 45, 40, .3], [-2320, -880, 90, 90, .6], [-1200, -200, 110, 110, .5], [-760, 20, 60, 60, .2], [-1000, -80, 110, 100, .4], [-1700, -250, 90, 80, .5], [-900, -640, 80, 60, .3], [300, 570, 110, 80, .2], [-650, 480, 120, 90, .3], [900, 200, 90, 50, .2], [620, -30, 60, 36, .1], [200, 20, 20, 8, 0], [-2650, -820, 80, 70, .6], [-2560, -480, 80, 70, .6], [60, -900, 90, 80, .3], [420, -960, 100, 90, .4], [760, -1230, 90, 80, .5], [1050, -880, 110, 100, .4], [1300, -330, 90, 80, .3], [1560, -420, 70, 60, .3], [1250, 60, 90, 80, .3], [-420, 900, 110, 110, .6], [80, 900, 50, 50, .4], [330, 1100, 100, 100, .5], [-260, 1180, 100, 90, .5], [500, 760, 100, 70, .3]]) for (let i = 0; i < n; i++) { const a = rnd() * 6.283, q = Math.sqrt(rnd()) * r, X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (free(X, Z, 4)) addTree(X, Z, 1 + rnd() * .7, rnd() < pine); }
   for (const [x, z] of [[-1560, -655], [-1590, -668], [-1870, -640], [-2060, -690], [-2090, -480], [-2130, -735]]) for (let i = 0; i < 4; i++) { const X = x + rnd() * 16, Z = z + rnd() * 12, r = 3 + rnd() * 4; if (!free(X, Z, r + 2)) continue; b.geo('flat', new THREE.DodecahedronGeometry(r, 0).scale(1, 1.5 + rnd(), 1).rotateY(rnd() * 6).translate(X, r * .7, Z), '#e2dccb'); col.add({ x: X, z: Z, r: r * .9 }); }
   // wzgórza na horyzoncie
-  for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283, r = 170 + rnd() * 180, c = Math.cos(a), s = Math.sin(a), q = Math.min((1960 + r) / Math.max(.001, Math.abs(c)), (800 + r) / Math.max(.001, Math.abs(s))), x = -815 + c * q, z = -145 + s * q; b.frame(x, z, 0, 1); b.lathe('hill', 0, 0, [[r, -2], [r * .75, r * .1], [r * .42, r * .19], [0, r * .23]], pick(['#5d7f4a', '#557a4c', '#688a50', '#4e7248']), 14); }
+  for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283, r = 170 + rnd() * 180, c = Math.cos(a), s = Math.sin(a), q = Math.min((BOUNDS.x1 - MX + 15 + r) / Math.max(.001, Math.abs(c)), (BOUNDS.z1 - MZ + 15 + r) / Math.max(.001, Math.abs(s))), x = MX + c * q, z = MZ + s * q; b.frame(x, z, 0, 1); b.lathe('hill', 0, 0, [[r, -2], [r * .75, r * .1], [r * .42, r * .19], [0, r * .23]], pick(['#5d7f4a', '#557a4c', '#688a50', '#4e7248']), 14); }
 
   mats.hill = new THREE.MeshLambertMaterial({ vertexColors: true }); mats.hill.userData = { noShadow: 1 };
   mats.sign = signs.material();

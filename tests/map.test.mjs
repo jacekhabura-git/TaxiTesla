@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { POIS, RESERVED } from '../js/map.js';
 import * as R from '../js/roads.js';
 import { STORIES } from '../js/missions.js';
+import { GOODS, SHOPS, CLIENTS, MAX, freshTrade, fixTrade, tradeOffers, settleTrade } from '../js/trade.js';
 import { GANGS, MISSIONS, TRACKS, trackPath } from '../js/gangs.js';
 
 const lots = POIS.map(R.lotOf);
@@ -49,7 +50,7 @@ test('między każdą parą miejsc istnieje ciągła trasa', () => {
 test('zlecenia specjalne prowadzą między istniejącymi miejscami i obejmują każde miejsce', () => {
   const used = new Set(STORIES.flatMap((s) => [s.from, s.to]));
   for (const id of used) assert.ok(POIS.some((p) => p.id === id), id);
-  assert.deepEqual(POIS.map((p) => p.id).filter((id) => !used.has(id)), []);
+  assert.deepEqual(POIS.filter((p) => !p.trade).map((p) => p.id).filter((id) => !used.has(id)), []);
 });
 
 test('zadania gangów i trasy wyścigów prowadzą po istniejących ulicach', () => {
@@ -59,4 +60,17 @@ test('zadania gangów i trasy wyścigów prowadzą po istniejących ulicach', ()
     const T = trackPath(t); assert.ok(T.len > 1000, t.id);
     T.path.forEach((p, i) => { assert.ok(Number.isFinite(p.tx) && Number.isFinite(p.tz) && Number.isFinite(T.v[i]), `${t.id}: punkt ${i} bez kierunku`); if (i) assert.ok(Math.hypot(p.x - T.path[i - 1].x, p.z - T.path[i - 1].z) < 16, `${t.id}: przerwa przy ${i}`); });
   }
+});
+
+test('handlarz: zlecenia mają istniejące miejsca, a zapasy zostają w granicach półki', () => {
+  const ids = new Set(POIS.map((p) => p.id)), len = (a, b) => R.route({ e: a.edge, s: a.s }, { e: b.edge, s: b.s }).len, t = freshTrade(), kinds = new Set();
+  for (const g of Object.values(GOODS)) assert.ok(ids.has(g.from), g.from); for (const s of Object.keys(SHOPS)) assert.ok(ids.has(s), s); for (const c of CLIENTS) assert.ok(ids.has(c.to) && GOODS[c.good], c.name);
+  for (let i = 0; i < 300; i++) {
+    const L = tradeOffers(t, lots, { x: 0, z: 0 }, len, 1 + i % 4); assert.equal(L.length, 3);
+    for (const o of L) { kinds.add(o.kind); assert.ok(o.goods.length >= 1 && o.goods.length <= 4 && o.fare > 0 && o.limit > 20); if (o.kind !== 'order') assert.ok(t.stock[o.src][o.goods[0]] > 0); }
+    settleTrade(t, L[i % 3]); for (const s of Object.values(t.stock)) for (const n of Object.values(s)) assert.ok(n >= 0 && n <= MAX);
+  }
+  assert.deepEqual([...kinds].sort(), ['client', 'move', 'order']); assert.equal(t.done, 300); assert.deepEqual(fixTrade(JSON.parse(JSON.stringify(t))), t); assert.equal(fixTrade(null).done, 0);
+  // puste sklepy też muszą dostać trzy zlecenia
+  const e = freshTrade(); for (const s of Object.values(e.stock)) for (const g in s) s[g] = 0; assert.equal(tradeOffers(e, lots, { x: 0, z: 0 }, len, 2).length, 3);
 });

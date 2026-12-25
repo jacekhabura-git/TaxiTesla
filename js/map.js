@@ -1,7 +1,7 @@
 // Dane mapy: uproszczony Kraków i trasa przez Bronowice, Modlniczkę i Zabierzów do Rudawy.
 // Jednostka = 1 metr w grze. x rośnie na wschód, z na południe. Rynek Główny leży w (0, 0).
 
-export const BOUNDS = { x0: -2760, x1: 1130, z0: -930, z1: 640 };
+export const BOUNDS = { x0: -2760, x1: 1900, z0: -1400, z1: 1340 };
 
 // id: [x, z, sygnalizacja]
 export const NODES = {
@@ -19,6 +19,9 @@ export const NODES = {
   Z1: [-1720, -650, 1], Z2: [-1930, -700, 1], Z3: [-1780, -480, 0], Z4: [-1980, -520, 0],
   L1: [-990, -20, 0], L2: [-1120, 60, 0], L3: [-1480, 72, 0], L4: [-1850, 50, 0], L5: [-1885, -165, 0], L6: [-1660, -158, 0],
   R0: [-2200, -780, 0], R1: [-2460, -790, 0], R2: [-2610, -640, 0], R3: [-2400, -570, 0],
+  M1: [215, -760, 0], M2: [250, -1040, 1], M3: [120, -1230, 0], M4: [390, -1220, 0],
+  Q0: [1150, -390, 0], Q1: [1470, -600, 1], Q2: [1610, -790, 0], Q3: [1740, -560, 0],
+  T1: [40, 750, 0], T2: [-130, 990, 1], T3: [130, 1030, 0], T4: [-20, 1210, 0], T5: [-280, 730, 0],
 };
 
 // [od, do, { name, main (2 pasy w każdą stronę), limit, fill (zabudowa), via }]
@@ -101,13 +104,37 @@ export const EDGES = [
   ['L5', 'L6', { name: 'ul. Hangarowa', limit: 50, fill: 'none' }],
   ['L6', 'V4', { name: 'ul. Cargo', limit: 50, fill: 'none' }],
   ['L5', 'V5', { name: 'ul. Radarowa', limit: 70, fill: 'trees', via: [[-1770, -330]] }],
+  // Michałowice, na północ od miasta
+  ['N1', 'M1', { name: 'ul. Górka Narodowa', limit: 70, fill: 'house' }],
+  ['N2', 'M1', { name: 'al. 29 Listopada (DK7)', limit: 70, fill: 'trees' }],
+  ['M1', 'M2', { name: 'DK7, Michałowice', limit: 90, fill: 'trees' }],
+  ['M2', 'M3', { name: 'ul. Kościelna, Michałowice', limit: 50, fill: 'house' }],
+  ['M2', 'M4', { name: 'ul. Krakowska, Michałowice', limit: 50, fill: 'house' }],
+  ['M3', 'M4', { name: 'ul. Jana Pawła II, Michałowice', limit: 50, fill: 'house', via: [[255, -1300]] }],
+  // Posądza, na północny wschód
+  ['E4', 'Q0', { name: 'ul. Kocmyrzowska', limit: 70, fill: 'blok' }],
+  ['E3', 'Q0', { name: 'ul. Igołomska', limit: 70, fill: 'trees', via: [[1130, -150]] }],
+  ['Q0', 'Q1', { name: 'droga do Posądzy', limit: 90, fill: 'trees' }],
+  ['Q1', 'Q2', { name: 'ul. Proszowicka, Posądza', limit: 50, fill: 'house' }],
+  ['Q2', 'Q3', { name: 'ul. Polna, Posądza', limit: 50, fill: 'house' }],
+  ['Q3', 'Q1', { name: 'ul. Główna, Posądza', limit: 50, fill: 'house' }],
+  ['M4', 'Q2', { name: 'droga przez Goszczę', limit: 90, fill: 'trees', via: [[800, -1130], [1240, -960]] }],
+  // Świątniki Górne, na południe
+  ['S2', 'T1', { name: 'ul. Wadowicka', limit: 50, fill: 'blok' }],
+  ['S1', 'T5', { name: 'ul. Zakopiańska (DK7)', limit: 70, fill: 'house' }],
+  ['T5', 'T1', { name: 'ul. Kąpielowa', limit: 50, fill: 'house' }],
+  ['T5', 'T2', { name: 'droga do Świątnik', limit: 70, fill: 'trees' }],
+  ['T1', 'T3', { name: 'ul. Myślenicka', limit: 70, fill: 'trees' }],
+  ['T2', 'T3', { name: 'ul. Bielowicza, Świątniki Górne', limit: 50, fill: 'house' }],
+  ['T3', 'T4', { name: 'ul. Królowej Jadwigi, Świątniki Górne', limit: 50, fill: 'house' }],
+  ['T4', 'T2', { name: 'ul. Krakowska, Świątniki Górne', limit: 50, fill: 'house' }],
 ];
 
 // Pas startowy (oś wschód-zachód) i jezioro: środek, półosie
 export const RUNWAY = { x0: -1815, x1: -1045, z: -56, half: 21 };
 export const LAKES = [[-1310, 165, 118, 50]];
 
-export const RIVER = { half: 26, pts: [[-2900, 420], [-1700, 330], [-1100, 260], [-760, 300], [-480, 330], [-250, 335], [-100, 358], [40, 362], [180, 345], [300, 300], [480, 262], [800, 250], [1300, 330]] };
+export const RIVER = { half: 26, pts: [[-2900, 420], [-1700, 330], [-1100, 260], [-760, 300], [-480, 330], [-250, 335], [-100, 358], [40, 362], [180, 345], [300, 300], [480, 262], [800, 250], [1300, 330], [2000, 290], [2900, 380]] };
 
 // Place: e = ulica, t = położenie na odcinku 0..1, side = 1 prawa / -1 lewa strona (patrząc od pierwszego węzła),
 // w = szerokość działki, d = głębokość, kind = typ budynku
@@ -137,6 +164,23 @@ export const POIS = [
   { id: 'gorka', name: 'Górka spotterów', area: 'Cholerzyn', e: 'L3-L4', t: .3, side: 1, w: 50, d: 44, kind: 'spotters', color: '#5b8a3c' },
   { id: 'zalew', name: 'Zalew Kryspinów', area: 'Kryspinów', e: 'L2-L3', t: .5, side: -1, w: 96, d: 34, kind: 'beach', color: '#1a93b8' },
   { id: 'masarnia', name: 'Kiełbasa Lisiecka', area: 'ul. Liszecka', e: 'L3-L4', t: .62, side: -1, w: 34, d: 32, kind: 'sausage', color: '#a33a2a' },
+  // tryb handlarza: hurtownie, trzy sklepy i klienci
+  { id: 'hmetal', name: 'Hurtownia metalowa', area: 'al. Jana Pawła II', e: 'E4-E5', t: 0.5, side: -1, w: 62, d: 52, kind: 'wholesale', color: '#5b6770', trade: 'hurt', good: 'metal' },
+  { id: 'hrtv', name: 'Hurtownia RTV i AGD', area: 'ul. Opolska', e: 'O1-O2', t: 0.5, side: -1, w: 62, d: 50, kind: 'wholesale', color: '#2b5fa8', trade: 'hurt', good: 'rtv' },
+  { id: 'helektro', name: 'Hurtownia elektryczna', area: 'ul. Meissnera', e: 'N2-E5', t: 0.5, side: 1, w: 52, d: 46, kind: 'wholesale', color: '#d99a00', trade: 'hurt', good: 'elektro' },
+  { id: 'hchemia', name: 'Chemia gospodarcza', area: 'al. Pokoju', e: 'GR-E1', t: 0.5, side: 1, w: 54, d: 48, kind: 'wholesale', color: '#0f8f8a', trade: 'hurt', good: 'chemia' },
+  { id: 'hfarby', name: 'Farby i lakiery', area: 'ul. Kalwaryjska', e: 'S2-S3', t: 0.5, side: 1, w: 50, d: 46, kind: 'wholesale', color: '#c23b6b', trade: 'hurt', good: 'farby' },
+  { id: 'hhydro', name: 'Hurtownia hydrauliczna', area: 'ul. Konopnickiej', e: 'S1-S2', t: 0.5, side: 1, w: 50, d: 46, kind: 'wholesale', color: '#1d78c1', trade: 'hurt', good: 'hydro' },
+  { id: 'hbhp', name: 'Narzędzia i BHP', area: 'ul. Prądnicka', e: 'KL-N1', t: 0.5, side: 1, w: 50, d: 46, kind: 'wholesale', color: '#e06a1b', trade: 'hurt', good: 'bhp' },
+  { id: 'hszklo', name: 'Szkło i garnki', area: 'al. Andersa', e: 'E3-E4', t: 0.5, side: 1, w: 50, d: 46, kind: 'wholesale', color: '#7a52a5', trade: 'hurt', good: 'szklo' },
+  { id: 'hogrod', name: 'Nasiona i ogród', area: 'ul. Kocmyrzowska', e: 'E4-Q0', t: 0.5, side: 1, w: 54, d: 48, kind: 'wholesale', color: '#4d8a35', trade: 'hurt', good: 'ogrod' },
+  { id: 'kwiaty', name: 'Giełda kwiatowa', area: 'ul. Balicka', e: 'V1-V2', t: .5, side: 1, w: 72, d: 56, kind: 'flowers', color: '#d14b8f', trade: 'hurt', good: 'kwiaty' },
+  { id: 'sposadza', name: 'Sklep w Posądzy', area: 'ul. Główna, Posądza', e: 'Q3-Q1', t: .5, side: 1, w: 46, d: 44, kind: 'shop', color: '#2f7d4f', trade: 'sklep', charger: 1 },
+  { id: 'smichalowice', name: 'Sklep w Michałowicach', area: 'ul. Krakowska, Michałowice', e: 'M2-M4', t: .5, side: 1, w: 46, d: 44, kind: 'shop', color: '#b5562a', trade: 'sklep', charger: 1 },
+  { id: 'sswiatniki', name: 'Sklep w Świątnikach', area: 'ul. Bielowicza, Świątniki Górne', e: 'T2-T3', t: .5, side: 1, w: 46, d: 44, kind: 'shop', color: '#3a5fa8', trade: 'sklep', charger: 1 },
+  { id: 'gospodarstwo', name: 'Gospodarstwo Nowaków', area: 'Posądza', e: 'Q2-Q3', t: .5, side: -1, w: 64, d: 54, kind: 'farm', color: '#a3672a' },
+  { id: 'budowa', name: 'Plac budowy', area: 'Michałowice', e: 'M3-M4', t: .5, side: -1, w: 58, d: 48, kind: 'site', color: '#d08a1a' },
+  { id: 'klodki', name: 'Warsztat kłódek', area: 'Świątniki Górne', e: 'T3-T4', t: .5, side: 1, w: 42, d: 38, kind: 'padlocks', color: '#8a6d2f' },
   { id: 'kfc', name: 'KFC', area: 'Opolska', e: 'O1-O2', t: .5, side: 1, w: 54, d: 48, kind: 'kfc', color: '#c4122f' },
   { id: 'apteka', name: 'Apteka', area: 'ul. Królewska', e: 'A1-W1', t: .5, side: 1, w: 26, d: 24, kind: 'pharmacy', color: '#12854a' },
   { id: 'kino', name: 'Kino', area: 'al. Krasińskiego', e: 'A2-A3', t: .5, side: -1, w: 58, d: 48, kind: 'cinema', color: '#b3202c' },
@@ -165,6 +209,9 @@ export const TOWNS = [
   { name: 'ZABIERZÓW', e: 'K2-Z1', t: .56, dir: 1 }, { name: 'ZABIERZÓW', e: 'Z2-R0', t: .15, dir: -1 },
   { name: 'RUDAWA', e: 'Z2-R0', t: .88, dir: 1 }, { name: 'RUDAWA', e: 'R3-Z4', t: .12, dir: -1 },
   { name: 'BALICE', e: 'V2-V3', t: .5, dir: 1 }, { name: 'KRYSPINÓW', e: 'L1-L2', t: .7, dir: 1 }, { name: 'CHOLERZYN', e: 'L2-L3', t: .88, dir: 1 }, { name: 'BALICE', e: 'L4-L5', t: .7, dir: 1 }, { name: 'KRAKÓW', e: 'L1-B2', t: .4, dir: 1 }, { name: 'KRAKÓW', e: 'V1-V2', t: .9, dir: -1 },
+  { name: 'MICHAŁOWICE', e: 'M1-M2', t: .6, dir: 1 }, { name: 'MICHAŁOWICE', e: 'M4-Q2', t: .1, dir: -1 }, { name: 'KRAKÓW', e: 'N2-M1', t: .5, dir: -1 },
+  { name: 'POSĄDZA', e: 'Q0-Q1', t: .75, dir: 1 }, { name: 'POSĄDZA', e: 'M4-Q2', t: .92, dir: 1 }, { name: 'KRAKÓW', e: 'Q0-Q1', t: .15, dir: -1 },
+  { name: 'ŚWIĄTNIKI GÓRNE', e: 'T5-T2', t: .6, dir: 1 }, { name: 'ŚWIĄTNIKI GÓRNE', e: 'T1-T3', t: .6, dir: 1 }, { name: 'KRAKÓW', e: 'T5-T2', t: .3, dir: -1 },
 ];
 export const GUIDES = [
   { lines: ['↑ Zabierzów 79', '↑ Rudawa'], e: 'W3-K1', t: .12, dir: 1 },
@@ -174,5 +221,8 @@ export const GUIDES = [
   { lines: ['↑ Centrum', '→ Zakopane'], e: 'W3-O1', t: .12, dir: 1 },
   { lines: ['↑ Lotnisko', '← Kryspinów'], e: 'V1-V2', t: .8, dir: 1 },
   { lines: ['↑ Cargo', '→ Terminal'], e: 'L5-L6', t: .2, dir: 1 },
+  { lines: ['↑ Michałowice 7', '→ Warszawa'], e: 'N2-M1', t: .2, dir: 1 },
+  { lines: ['↑ Posądza', '← Michałowice'], e: 'E4-Q0', t: .8, dir: 1 },
+  { lines: ['↑ Świątniki Górne', '→ Zakopane'], e: 'S1-T5', t: .5, dir: 1 },
   { lines: ['↑ Nowa Huta', '→ Most Kotlarski'], e: 'MG-GR', t: .6, dir: 1 },
 ];
