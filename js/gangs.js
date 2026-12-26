@@ -78,20 +78,20 @@ export class Rival {
   constructor(T, k, len, hw, pace) { const [name, color, type, skill] = RIVALS[k], g = gridPos(T, GRID[k]); Object.assign(this, { T, k, name, color, type, skill, len, hw, pace, x: g.x, z: g.z, tx: Math.sin(g.h), tz: Math.cos(g.h), s: g.s, o: g.o, want: 0, v: 0, i: 0, shove: 0, done: 0, wob: k * 2.1 }); }
   // uderzenie przesuwa auto w bok pasa
   push(x, z) { this.shove = Math.max(-5, Math.min(5, this.shove - x * this.tz + z * this.tx)); }
-  update(dt, t, me, others) {
+  update(dt, t, me, others, mu = 1) {
     const { path, cum, v, len } = this.T;
     while (this.i < path.length - 2 && cum[this.i + 1] < this.s) this.i++;
     const a = path[this.i], b = path[this.i + 1], u = Math.min(1, (this.s - cum[this.i]) / (cum[this.i + 1] - cum[this.i] || 1));
     // guma: kto za daleko ucieknie, trochę odpuszcza; kto zostanie, ciśnie
     const lead = this.s - me.s, gum = lead > 0 ? 1 - Math.min(.18, Math.max(0, lead - 15) / 450) : 1 + Math.min(.07, (-lead - 40) / 900 > 0 ? (-lead - 40) / 900 : 0);
-    let top = Math.min(33 * this.pace * this.skill * gum, (v[this.i] * (1 - u) + v[this.i + 1] * u) * (.88 + .1 * this.skill) * Math.min(1, gum + .02));
+    let top = Math.min(33 * this.pace * this.skill * gum * (.75 + .25 * mu), (v[this.i] * (1 - u) + v[this.i + 1] * u) * (.88 + .1 * this.skill) * Math.min(1, gum + .02) * Math.sqrt(mu));
     // omijanie: szukamy wolnego toru obok wolniejszego auta
     this.wob += dt * .5; const narrow = this.T.route.hops[a.hop].e.lanes === 1, L = narrow ? [-4.4, .6] : [-4.6, 1.2]; let want = Math.sin(this.wob) * .7 - .8;
     for (const q of others) { if (q === this) continue; const dx = q.x - this.x, dz = q.z - this.z, f = dx * this.tx + dz * this.tz, l = dx * -this.tz + dz * this.tx, near = 6 + Math.max(0, this.v - (q.v || 0)) * 1.8 + this.v * .25; if (f < 0 || f > near + 6 || Math.abs(l) > 2.3) continue; const side = this.o + l, free = side - 2.9 >= L[0] ? side - 2.9 : side + 2.9; want = Math.max(L[0], Math.min(L[1], free)); if (f < 6.5 && Math.abs(l) < 1.9) top = Math.min(top, Math.max(3, (q.v || 0) - .5)); }
     if (this.done) top = 0;
     this.want += (want - this.want) * Math.min(1, dt * 2.5); this.o += Math.max(-3.2 * dt, Math.min(3.2 * dt, this.want - this.o)) * Math.min(1, this.v / 6);
     this.o = Math.max(L[0] - 1, Math.min(L[1] + 1, this.o + this.shove * dt)); this.shove *= 1 - Math.min(1, 3 * dt);
-    this.v += Math.max(-9 * dt, Math.min(5.6 * this.pace * dt * (1 - this.v / 60), top - this.v));
+    this.v += Math.max(-9 * dt, Math.min(5.6 * this.pace * Math.min(1, mu * 1.4) * dt * (1 - this.v / 60), top - this.v));
     this.v = Math.max(0, this.v); this.s = Math.min(len + 40, this.s + this.v * dt); if (this.s >= len && !this.done) this.done = t;
     const end = Math.max(0, this.s - len), k = 1 - Math.exp(-dt * 9), px = a.x + (b.x - a.x) * u, pz = a.z + (b.z - a.z) * u; this.tx += (a.tx + (b.tx - a.tx) * u - this.tx) * k; this.tz += (a.tz + (b.tz - a.tz) * u - this.tz) * k; const m = Math.hypot(this.tx, this.tz) || 1; this.tx /= m; this.tz /= m;
     this.x = px + b.tx * end - this.tz * this.o; this.z = pz + b.tz * end + this.tx * this.o;

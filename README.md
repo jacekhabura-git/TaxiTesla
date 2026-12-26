@@ -49,6 +49,13 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 - Po każdym zleceniu sklepy sprzedają to, co mają na półkach. Puste półki nie zarabiają.
 - Pojazd ogranicza liczbę hurtowni na jedno zlecenie: mały klasyk 1, Tesla i SUV 2, Škoda kombi i mikrobus 3, dostawczy 4.
 
+## Pogoda
+
+- Słońce, chmury, deszcz, burza, mgła i śnieg zmieniają się same co 1,5 do 3 minut. W pauzie można wybrać jedną na stałe.
+- Od pogody zależą hamowanie, przyspieszenie, skręt i poślizg. Droga schnie, a śnieg topnieje stopniowo. Przy dużej prędkości w deszczu pojawia się aquaplaning, a w burzy boczny wiatr.
+- Autopilot, inne auta i rywale w wyścigach zwalniają na śliskiej drodze, a czas na kurs jest wtedy dłuższy.
+- Liczby są w `js/weather.js`, test: `node tests/pogoda.cjs`.
+
 ## Zapis
 
 Gra zapisuje się sama. „Zapisz i zamknij grę” w pauzie zapamiętuje też miejsce auta, porę dnia i trwający kurs. Aplikacja na Androida się wtedy zamyka, a w przeglądarce trzeba zamknąć kartę samemu.

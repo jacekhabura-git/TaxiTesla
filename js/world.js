@@ -233,7 +233,7 @@ export function buildWorld(scene, font) {
   mats.hill = new THREE.MeshLambertMaterial({ vertexColors: true }); mats.hill.userData = { noShadow: 1 };
   mats.sign = signs.material();
   const env = scene.environment;
-  Object.assign(mats, { water: new THREE.MeshStandardMaterial({ color: '#3f6f86', roughness: .12, metalness: .3, envMap: env, depthWrite: false }) }); mats.water.userData = { ground: 1, order: -7.5 };
+  Object.assign(mats, { water: new THREE.MeshStandardMaterial({ color: '#3f6f86', roughness: .12, metalness: .3, envMap: env, depthWrite: false, name: 'water' }) }); mats.water.userData = { ground: 1, order: -7.5 };
   const oldGlass = mats.glass; mats.glass = new THREE.MeshStandardMaterial({ vertexColors: true, map: oldGlass.map, emissiveMap: oldGlass.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, roughness: .18, metalness: .45, envMap: env, envMapIntensity: .9 });
   b.build(scene);
 

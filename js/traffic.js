@@ -66,26 +66,26 @@ export class Traffic {
   blocked(x, c) { return x.wait || this.peds.some((p) => { if (p.dead || p.mode !== 'cross' || p.x0 !== x) return false; const d = (c.x - p.x) * Math.sin(p.a) + (c.z - p.z) * Math.cos(p.a); return d > -2.2 && d < 7; }); }
 
   update(dt, P) {
-    this.time += dt; this.world.updateSignals(this.lamp);
+    const mu = this.mu ?? 1; this.time += dt; this.world.updateSignals(this.lamp);
     // poza miastem ruch jest rzadszy
-    const fill = nearest(P.x, P.z)?.e.fill, rural = fill === 'house' || fill === 'trees' || fill === 'park'; this.carCap = this.cars.length * (rural ? .55 : 1) * (this.race ? .06 : this.night ? .16 : 1); this.pedCap = this.peds.length * (fill === 'trees' ? .15 : rural ? .32 : 1) * (this.race ? 0 : this.night ? .2 : 1);
+    const fill = nearest(P.x, P.z)?.e.fill, rural = fill === 'house' || fill === 'trees' || fill === 'park'; this.carCap = this.cars.length * (rural ? .55 : 1) * (this.race ? .06 : this.night ? .16 : 1); this.pedCap = this.peds.length * (fill === 'trees' ? .15 : rural ? .32 : 1) * (this.race ? 0 : this.night ? .2 : 1) * (this.rain > .3 ? .6 : 1);
     for (const [ci, c] of this.cars.entries()) {
       if (ci >= this.carCap && (c.dead || Math.hypot(c.x - P.x, c.z - P.z) > 200)) { c.dead = true; c.x = 0; c.z = -9999; c.v = 0; continue; }
       if (c.dead || Math.hypot(c.x - P.x, c.z - P.z) > 360) { c.dead = !this.placeCar(c, P, this.time < 1); if (c.dead) { c.x = 0; c.z = -9999; continue; } }
       if (c.stun > 0) { c.stun -= dt; c.v = 0; c.x += c.ox * dt; c.z += c.oz * dt; c.ox *= 1 - 4 * dt; c.oz *= 1 - 4 * dt; c.off = [c.x, c.z]; continue; }
-      let want = Math.min(c.e.limit / 3.6, 21) * c.cruise * (c.type === 'bus' ? .85 : 1), stop = 1e9;
+      let want = Math.min(c.e.limit / 3.6, 21) * c.cruise * (.6 + .4 * mu) * (c.type === 'bus' ? .85 : 1), stop = 1e9;
       const reach = 9 + c.v * 1.6;
       if (c.mode === 'road') {
         const end = c.e.len - (c.dir > 0 ? c.e.trimB : c.e.trimA), n = endNode(c.e, c.dir), left = end - c.s;
         const line = left - 6.6 - c.len / 2;
-        if (n.lights && line > -2) { const st = this.phase(n, armOf(n, c.e)); if (st === 'red' || st === 'redyellow' || (st === 'yellow' && line > c.v * c.v / 9)) stop = Math.min(stop, line); }
+        if (n.lights && line > -2) { const st = this.phase(n, armOf(n, c.e)); if (st === 'red' || st === 'redyellow' || (st === 'yellow' && line > c.v * c.v / (9 * mu))) stop = Math.min(stop, line); }
         if (!n.lights || left < 30) want = Math.min(want, 5.5 + Math.max(0, left) * .32);
         for (const x of c.e.crossings) { const d = (c.dir > 0 ? x.s : c.e.len - x.s) - c.s - c.len / 2 - 2.8; if (x.busy > 0 && d > -1.5 && d < 45 && (d > 14 || this.blocked(x, c))) stop = Math.min(stop, d); }
         if (c.type === 'bus') for (const S of this.world.stops) if (S.e === c.e && S.dir === c.dir && c.served !== S) { const d = S.s - c.s; if (d < 1 && d > -3) { c.dwell = (c.dwell || 0) + dt; stop = 0; if (c.dwell > 4) { c.served = S; c.dwell = 0; } } else if (d > 0) stop = Math.min(stop, d); }
-      } else want = Math.min(want, 6.5);
+      } else want = Math.min(want, 6.5 * (.6 + .4 * mu));
       const g = Math.min(this.gap(c, P, reach) - 2, this.pedAhead(c, reach), stop);
-      const vmax = g < reach + 30 ? Math.sqrt(Math.max(0, 2 * 3.4 * Math.max(0, g))) : 99, target = Math.min(want, g < .3 ? 0 : vmax);
-      c.v += Math.max(-9 * dt, Math.min(2.6 * dt, target - c.v)); if (target < .05 && c.v < .05) c.v = 0;
+      const vmax = g < reach + 30 ? Math.sqrt(Math.max(0, 2 * 3.4 * mu * Math.max(0, g))) : 99, target = Math.min(want, g < .3 ? 0 : vmax);
+      c.v += Math.max(-9 * dt, Math.min(2.6 * mu * dt, target - c.v)); if (target < .05 && c.v < .05) c.v = 0;
       if (c.v < .3 && stop > 3) { c.wait += dt; if (c.wait > 4 && !c.beeped && Math.hypot(P.x - c.x, P.z - c.z) < 14) { c.beeped = 1; this.onBeep?.(); } if (c.wait > 5) { c.ghost = 2.5; c.wait = 2; } } else if (c.v > 3) { c.wait = 0; c.beeped = 0; } if (c.ghost) c.ghost = Math.max(0, c.ghost - dt);
       c.s += c.v * dt;
       let p;

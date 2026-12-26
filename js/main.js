@@ -13,6 +13,7 @@ import { STORIES, makeOffers, settle } from './missions.js';
 import { GANGS, rankOf, gangOffer, repFor, MISSIONS, TRACKS, trackPath, gridPos, GRID, Rival, RIVALS } from './gangs.js';
 import { GOODS, SHOPS, MAX, GOOD_KEYS, SHOP_KEYS, CAPACITY, kindName, freshTrade, fixTrade, missing, rankOf as tradeRank, tradeOffers, settleTrade } from './trade.js';
 import { Audio } from './audio.js';
+import { Weather, MODES, Fall, coat } from './weather.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const zl = (n) => Math.round(n).toLocaleString('pl-PL') + ' zł', num = (n, d = 1) => n.toFixed(d).replace('.', ',');
@@ -20,7 +21,7 @@ const touch = matchMedia('(pointer: coarse)').matches || new URLSearchParams(loc
 document.documentElement.classList.toggle('is-touch', touch);
 
 // --- zapis -------------------------------------------------------------------
-const KEY = 'taxi-krakow-1', fresh = () => ({ money: 0, rates: [], done: [], visited: [], rides: 0, paint: 'Biała perła', up: {}, radio: 0, sound: true, car: 'tesla', cars: ['tesla', 'van'], low: false, best: 0, all: false, costs: true, dmg: {}, gang: null, races: {}, mode: 'taxi', trade: freshTrade(), paints: {}, state: null, at: 0 });
+const KEY = 'taxi-krakow-1', fresh = () => ({ money: 0, rates: [], done: [], visited: [], rides: 0, paint: 'Biała perła', up: {}, radio: 0, sound: true, car: 'tesla', cars: ['tesla', 'van'], low: false, best: 0, all: false, costs: true, dmg: {}, gang: null, races: {}, mode: 'taxi', trade: freshTrade(), paints: {}, state: null, wx: 'auto', at: 0 });
 const parse = (s) => { try { return JSON.parse(s || '{}') || {}; } catch { return {}; } }, app = window.TaxiApp?.wczytaj && window.TaxiApp?.zamknij ? window.TaxiApp : null; // most do aplikacji na Androida, w przeglądarce go nie ma
 let save = fresh(); { let a = {}; try { a = parse(localStorage.getItem(KEY)); } catch { /* brak dostępu do pamięci przeglądarki */ } const b = app ? parse(app.wczytaj()) : {}; save = { ...save, ...((b.at || 0) > (a.at || 0) ? b : a) }; }
 save.radio = STATIONS[save.radio] ? +save.radio : 0; if (!VEHICLES[save.car]) save.car = 'tesla'; if (!save.dmg || typeof save.dmg !== 'object') save.dmg = {}; if (!GANGS[save.gang?.id]) save.gang = null; if (!save.races || typeof save.races !== 'object') save.races = {}; save.trade = fixTrade(save.trade); if (save.mode !== 'trade') save.mode = 'taxi'; if (!save.paints || typeof save.paints !== 'object') save.paints = {};
@@ -33,7 +34,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, p
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = .82; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, .3, 3200);
 let ratio = Math.min(devicePixelRatio || 1, touch ? 1.6 : 2);
-const quality = () => { renderer.shadowMap.enabled = !save.low; sky.sun.castShadow = !save.low; renderer.setPixelRatio(save.low ? Math.min(1, ratio) : ratio); scene.fog.far = save.low ? 480 : 720; cullX = 1e9; scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; }); resize(); };
+const quality = () => { renderer.shadowMap.enabled = !save.low; sky.sun.castShadow = !save.low; renderer.setPixelRatio(save.low ? Math.min(1, ratio) : ratio); sky.reach = save.low ? .67 : 1; cullX = 1e9; scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; }); resize(); };
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 70 : 58; camera.updateProjectionMatrix(); }
 
 await Promise.race([Promise.all(['800 80px "Barlow Semi Condensed"', '700 40px Barlow', '500 20px Barlow'].map((f) => document.fonts.load(f, 'AZąęśżźłó'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
@@ -42,8 +43,14 @@ const sky = new Sky(scene, renderer, true), before = scene.children.length, worl
 const traffic = new Traffic(scene, world, touch ? { cars: 24, peds: 30 } : { cars: 36, peds: 46 });
 // kafelki miasta schowane w całości za mgłą nie są rysowane, dzięki temu duża mapa nie spowalnia telefonu
 const tiles = built.filter((o) => o.isMesh && !o.material.userData?.noShadow).map((o) => { if (!o.isInstancedMesh && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return { o, b: o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere }; }).filter((t) => t.b && t.b.radius < 500);
-let cullX = 1e9, cullZ = 0; const cullTiles = () => { const c = camera.position, m = scene.fog.far * 1.25; if (Math.hypot(c.x - cullX, c.z - cullZ) < 15) return; cullX = c.x; cullZ = c.z; for (const { o, b } of tiles) o.visible = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius < m; };
+let cullX = 1e9, cullZ = 0, cullF = 0; const cullTiles = () => { const c = camera.position, m = scene.fog.far * 1.25; if (Math.hypot(c.x - cullX, c.z - cullZ) < 15 && Math.abs(m - cullF) < cullF * .06) return; cullF = m; cullX = c.x; cullZ = c.z; for (const { o, b } of tiles) o.visible = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius < m; };
 const lots = world.lots, lot = Object.fromEntries(lots.map((l) => [l.id, l])), P = new Player(), audio = new Audio();
+// --- pogoda ------------------------------------------------------------------
+const wx = new Weather(), wxU = { wxWet: { value: 0 }, wxCover: { value: 0 }, wxSky: { value: new THREE.Color() } }, falls = [false, true].map((s) => new Fall(THREE, scene, touch ? 1100 : 2400, s)); P.wx = wx; sky.wx = wx; coat(built, wxU); wx.setMode(save.wx);
+function weather(dt, run) {
+  if (wx.update(dt, run)) toast(wx.k.msg, '', 5); if (wx.thunder && run) audio.thunder(); traffic.mu = wx.grip(0); traffic.rain = wx.rain;
+  wxU.wxWet.value = wx.wet; wxU.wxCover.value = wx.cover; wxU.wxSky.value.copy(scene.fog.color); for (const f of falls) f.update(dt, wx, P, scene.fog.color);
+}
 let car = null; const garage = {}; audio.on = save.sound; audio.tune(save.radio); traffic.onBeep = () => audio.beep();
 const shade = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4).rotateX(-Math.PI / 2), (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'); g.filter = 'blur(9px)'; g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(14, 14, 36, 100); return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }); })()); shade.position.y = .015; shade.renderOrder = 1;
 const beam = new THREE.SpotLight('#eaf1ff', 0, 75, .5, .65, 1.1); beam.position.set(0, 1.1, 1.8); beam.target.position.set(0, -.6, 16);
@@ -163,7 +170,7 @@ function open(id) { $(id).hidden = false; for (const k in keys) keys[k] = 0; for
 function close(id) { $(id).hidden = true; }
 document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => close(b.dataset.close)));
 function renderPause() {
-  $('oSound').textContent = `Dźwięk: ${save.sound ? 'włączony' : 'wyłączony'}`; $('oRadio').textContent = `Radio: ${STATIONS[save.radio]}`; $('oQual').textContent = `Grafika: ${save.low ? 'oszczędna' : 'pełna'}`; $('oTime').textContent = `Pora dnia: ${String(Math.floor(G.hour)).padStart(2, '0')}:${String(Math.floor(G.hour % 1 * 60)).padStart(2, '0')}, przesuń o 3 godziny`; $('oTow').textContent = 'Laweta do ładowarki (80 zł)'; $('oWipe').textContent = 'Zacznij grę od nowa'; $('oCost').textContent = `Koszty mandatów i napraw: ${save.costs ? 'włączone' : 'wyłączone'}`; $('oTow').disabled = !!G.tow || !!G.race; $('oReset').disabled = !!G.tow; $('oGang').textContent = save.gang ? `Gang: ${gang().name}` : 'Gangi taksówkarskie'; $('oGang').disabled = !!G.tow || !!G.race; $('oTime').disabled = !!G.race; $('oTrade').textContent = 'Handel: sklepy i zapasy'; $('oTrade').disabled = !!G.tow || !!G.race;
+  $('oSound').textContent = `Dźwięk: ${save.sound ? 'włączony' : 'wyłączony'}`; $('oRadio').textContent = `Radio: ${STATIONS[save.radio]}`; $('oQual').textContent = `Grafika: ${save.low ? 'oszczędna' : 'pełna'}`; $('oTime').textContent = `Pora dnia: ${String(Math.floor(G.hour)).padStart(2, '0')}:${String(Math.floor(G.hour % 1 * 60)).padStart(2, '0')}, przesuń o 3 godziny`; $('oWx').textContent = `Pogoda: ${save.wx === 'auto' ? `zmienna, teraz ${wx.k.name}` : `zawsze ${wx.k.name}`}`; $('oTow').textContent = 'Laweta do ładowarki (80 zł)'; $('oWipe').textContent = 'Zacznij grę od nowa'; $('oCost').textContent = `Koszty mandatów i napraw: ${save.costs ? 'włączone' : 'wyłączone'}`; $('oTow').disabled = !!G.tow || !!G.race; $('oReset').disabled = !!G.tow; $('oGang').textContent = save.gang ? `Gang: ${gang().name}` : 'Gangi taksówkarskie'; $('oGang').disabled = !!G.tow || !!G.race; $('oTime').disabled = !!G.race; $('oTrade').textContent = 'Handel: sklepy i zapasy'; $('oTrade').disabled = !!G.tow || !!G.race;
   $('stats').textContent = `Kursy: ${save.rides}. Zlecenia specjalne: ${save.done.length} z ${STORIES.length}. Miejsca: ${save.visited.length} z ${lots.length}. Najlepszy kurs: ${zl(save.best)}.`;
 }
 $('oSound').onclick = () => { save.sound = !save.sound; audio.mute(save.sound); store(); renderPause(); };
@@ -174,6 +181,7 @@ $('oExit').onclick = $('exitT').onclick = saveExit;
 $('oTrade').onclick = () => { close('pause'); open('trade'); }; for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => { if (G.job) { toast('Najpierw dokończ albo anuluj obecny kurs'); return; } audio.ok(); setMode(b.dataset.mode); if (!$('trade').hidden) renderTrade(); }; renderMode();
 $('oGang').onclick = () => { close('pause'); open('gang'); };
 $('oCost').onclick = () => { save.costs = !save.costs; store(); renderPause(); };
+$('oWx').onclick = () => { save.wx = MODES[(MODES.indexOf(save.wx) + 1) % MODES.length]; wx.setMode(save.wx); store(); renderPause(); };
 $('oTime').onclick = () => { G.hour = (G.hour + 3) % 24; renderPause(); };
 $('oReset').onclick = () => { if (G.race?.set) { const p = G.race.T.path[G.nav.idx]; P.place(p.x, p.z, Math.atan2(p.tx, p.tz)); } else if (!G.race) { P.resetToRoad(); navigate(); } camInit = false; close('pause'); };
 $('oTow').onclick = () => { const c = [...world.chargers].sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; pay(-80); const l = lot[c.poi]; P.place(c.x, c.z, Math.atan2(-l.nx, -l.nz)); navigate(); close('pause'); toast(`Laweta dowiozła auto: ${c.name}`); };
@@ -325,10 +333,10 @@ function renderTrade() {
 // --- zapis stanu i wyjście ------------------------------------------------------
 function snapshot() { // auto, pora dnia i trwający kurs; wyścigu i lawety nie zapisujemy
   if (G.mode !== 'play') return; if (G.tow || G.race) { save.state = null; return; }
-  const J = G.job && ['pickup', 'ride'].includes(G.phase) ? { ...G.job } : null; save.state = { x: P.x, z: P.z, h: P.h, b: P.battery, hour: G.hour, job: J, phase: J ? G.phase : 'free', t: G.t, comfort: G.comfort };
+  const J = G.job && ['pickup', 'ride'].includes(G.phase) ? { ...G.job } : null; save.state = { x: P.x, z: P.z, h: P.h, b: P.battery, hour: G.hour, wx: wx.state(), job: J, phase: J ? G.phase : 'free', t: G.t, comfort: G.comfort };
 }
 function restore(s) {
-  if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.z)) return; P.place(s.x, s.z, +s.h || 0); if (Number.isFinite(s.b)) P.battery = clamp(s.b, 0, 100); if (Number.isFinite(s.hour)) G.hour = s.hour;
+  if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.z)) return; P.place(s.x, s.z, +s.h || 0); if (Number.isFinite(s.b)) P.battery = clamp(s.b, 0, 100); if (Number.isFinite(s.hour)) G.hour = s.hour; if (save.wx === 'auto') wx.load(s.wx);
   const J = s.job; if (!J || !['pickup', 'ride'].includes(s.phase) || !Array.isArray(J.stops) || ![J.from, ...J.stops].every((q) => lot[q])) return; J.k = clamp(J.k | 0, 0, J.stops.length - 1); G.job = J; G.phase = s.phase; G.t = +s.t || 0; G.comfort = Number.isFinite(s.comfort) ? s.comfort : 100; if (G.phase === 'pickup') { setDest(lot[J.from], '#f7bd15'); showRider(J); } else setDest(lot[J.stops[J.k]]);
 }
 function saveExit() {
@@ -358,7 +366,7 @@ function raceStep(dt) {
   if (at2(0)) { $('count').textContent = 'START!'; audio.tone(880, .6, .22, 'square'); } if (at2(1.1)) $('count').textContent = '';
   const [i, d] = nearestIdx(T.path, P, G.nav.idx, 45); if (d < 26) { G.nav.idx = Math.max(G.nav.idx, i); R.off = 0; } else if ((R.off += dt) > 5) { R.off = 0; toast('Wróć na niebieską linię. Możesz też ustawić auto na drodze w pauzie.', 'bad', 4); }
   const n = T.path[G.nav.idx]; R.me.s = T.cum[G.nav.idx] + clamp((P.x - n.x) * n.tx + (P.z - n.z) * n.tz, -6, 6); G.drawT = (G.drawT || 0) - dt; if (G.drawT < 0) { G.drawT = .3; drawLine(); }
-  if (R.t > 0) for (const q of R.rivals) q.update(dt, R.t, R.me, [...R.rivals, P, ...traffic.cars.filter((c) => !c.dead)]);
+  if (R.t > 0) for (const q of R.rivals) q.update(dt, R.t, R.me, [...R.rivals, P, ...traffic.cars.filter((c) => !c.dead)], wx.grip(0));
   R.rivals.forEach((q, k) => { rivalCars[k].position.set(q.x, 0, q.z); rivalCars[k].rotation.y = Math.atan2(q.tx, q.tz); });
   R.pos = 1 + [...R.rivals].sort((a, b) => b.s - a.s).filter((q, k) => q.done || q.s > R.me.s + (k < R.pos - 1 ? -1.5 : 1.5)).length; if (R.me.s > T.len - 7 && R.t > 5) finishRace();
 }
@@ -386,7 +394,7 @@ function updateGame(dt) {
   if (G.dest && G.nav.path && !G.race) { const [i, d] = nearestIdx(G.nav.path, P, G.nav.idx); G.nav.idx = i; G.reT = (G.reT || 0) - dt; if (d > 16 && G.reT < 0) { G.reT = 1.2; navigate(); } G.drawT = (G.drawT || 0) - dt; if (G.drawT < 0) { G.drawT = .4; drawLine(); let r = 0; for (let k = G.nav.idx; k < G.nav.path.length - 1; k++) r += Math.hypot(G.nav.path[k + 1].x - G.nav.path[k].x, G.nav.path[k + 1].z - G.nav.path[k].z); G.nav.left = r; } }
   // kurs
   const near = G.dest ? Math.hypot(G.dest.stop.x - P.x, G.dest.stop.z - P.z) : 1e9, arrive = G.dest ? G.dest.edge.half + 7.6 : 0;
-  if (G.phase === 'pickup') { if (near < arrive && P.speed < .8 && !G.hold) { G.hold = 1.5; } if (G.hold > 0) { G.hold -= dt; const k = 1 - Math.max(0, G.hold) / 1.5; rider.position.set(G.wx.x + (P.x - G.wx.x) * k * .85, 0, G.wx.z + (P.z - G.wx.z) * k * .85); if (G.hold <= 0) { G.hold = 0; rider.visible = false; G.phase = 'ride'; G.t = 0; const L = G.job; L.limit = Math.max(L.limit, 25); setDest(lot[L.stops[0]]); audio.ok(); say(L.name, L.msg, 7); } } }
+  if (G.phase === 'pickup') { if (near < arrive && P.speed < .8 && !G.hold) { G.hold = 1.5; } if (G.hold > 0) { G.hold -= dt; const k = 1 - Math.max(0, G.hold) / 1.5; rider.position.set(G.wx.x + (P.x - G.wx.x) * k * .85, 0, G.wx.z + (P.z - G.wx.z) * k * .85); if (G.hold <= 0) { G.hold = 0; rider.visible = false; G.phase = 'ride'; G.t = 0; const L = G.job; L.limit = Math.round(Math.max(L.limit, 25) * (1 + (1 - wx.grip(0)) * .7)); /* na śliskiej drodze klient daje więcej czasu */ setDest(lot[L.stops[0]]); audio.ok(); say(L.name, L.msg, 7); } } }
   else if (G.phase === 'ride') { G.t += dt; const f = Math.abs(P.acc) > 13.5 ? (Math.abs(P.acc) - 13) * dt * 3 : 0, s = Math.abs(P.lat) > 5.6 ? (Math.abs(P.lat) - 5) * dt * 2.4 : 0; jolt(f + s); if (near < arrive && P.speed < .8) { const J = G.job; if (J.k < J.stops.length - 1) { J.k++; if (J.trade) toast(`Załadowane: ${GOODS[lot[J.stops[J.k - 1]].good].name.toLowerCase()}. Dalej: ${lot[J.stops[J.k]].name}`, 'good', 4); setDest(lot[J.stops[J.k]]); audio.ok(); if (!J.trade) say(J.name, J.say?.[J.k - 1] || 'Jedziemy dalej!', 6); } else { G.ap && setAP(false); finish(); } } else if (G.t > G.job.limit && !G.job.warned) { G.job.warned = 1; say(G.job.name, G.job.trade ? 'Halo, gdzie ten towar?' : 'Chyba już jesteśmy spóźnieni…', 3); } }
   else if (G.phase === 'free') { if (G.free && near < arrive && P.speed < 1) { toast(`Jesteś na miejscu: ${G.free.name}`, 'good'); G.free = null; setAP(false); setDest(null); } if (!G.offers.length) { G.waitOffers -= dt; if (G.waitOffers <= 0) { refreshOffers(); if (save.rides === 0 && !trading()) say('Centrala', 'Dzień dobry! Wybierz pierwsze zlecenie z listy i jedź po niebieskiej linii.', 7); } } }
   // odkrywanie miejsc
@@ -399,10 +407,12 @@ function updateGame(dt) {
   $('action').hidden = !label; if (label) { $('action').textContent = label; if (touch) sayT = Math.min(sayT, .01); }
   G.hour = (G.hour + dt / 42) % 24;
 }
+const CL = '<path d="M7 16a4 4 0 0 1 .3-8 5.5 5.5 0 0 1 10.5 1.2A3.5 3.5 0 0 1 17.5 16z"/>', WXI = { slonce: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19"/>', chmury: CL, deszcz: CL + '<path d="M8 19l-1 2.5M12.5 19l-1 2.5M17 19l-1 2.5"/>', burza: CL + '<path d="M13 13l-3 4.5h4L11 22"/>', mgla: '<path d="M4 7h16M6 11.5h14M4 16h13M8 20h9"/>', snieg: CL + '<path d="M8 20h.01M12 21.5h.01M16 20h.01"/>' };
 const hud = {}; const put = (id, v) => { if (hud[id] !== v) { hud[id] = v; $(id).textContent = v; } };
 function updateHud(dt) {
   put('spd', String(Math.round(Math.abs(P.v) * 3.6))); const cond = Math.round(100 - P.damage); $('cond').hidden = cond > 97; put('cond', `Stan auta ${cond}%`); $('cond').classList.toggle('low', cond < 50); const g = P.v < -.4 ? 'R' : Math.abs(P.v) < .2 && !keys.gas && !tkeys.gas ? 'P' : 'D'; if (hud.g !== g) { hud.g = g; document.querySelectorAll('.gears i').forEach((i) => i.classList.toggle('on', i.dataset.g === g)); }
   put('batt', Math.round(P.battery) + '%'); $('batf').style.width = P.battery + '%'; $('batf').parentNode.parentNode.classList.toggle('low', P.battery < 18); const e = P.road?.e; put('street', e ? e.name : 'poza drogą'); const lim = e ? e.limit : 50; put('lim', String(lim)); $('lim').classList.toggle('over', Math.abs(P.v) * 3.6 > lim + 6); put('money', zl(save.money)); put('rating', num(rating()) + ' ★');
+  if (hud.wx !== wx.kind) { hud.wx = wx.kind; $('wxi').innerHTML = WXI[wx.kind]; $('wx').title = `Pogoda: ${wx.k.name}`; } const mu = wx.grip(P.v), slick = mu < .6 ? 2 : mu < .85 ? 1 : 0; if (hud.slick !== slick) { hud.slick = slick; $('wx').className = ['', 'slick', 'ice'][slick]; $('wxt').textContent = ['', 'ślisko', 'ślisko'][slick]; }
   if (G.race) raceHud(); const T = G.phase === 'pickup' || G.phase === 'ride' || G.free, show = !!(T || G.race); if (hud.trip !== show) { hud.trip = show; $('trip').hidden = !show; }
   if (G.phase !== hud.phase || G.free !== hud.free) { hud.phase = G.phase; hud.free = G.free; if (G.phase !== 'free' || G.free) $('offers').hidden = G.phase !== 'free'; $('trip').style.top = ''; if (G.phase === 'free' && !G.free) renderOffers(); if (G.free) $('offers').hidden = true; }
   if (T) { const l = G.dest || G.free; put('tname', G.job ? G.job.name : l.name); const goal = (G.job ? (G.phase === 'pickup' ? 'Odbiór: ' : G.job.stops.length > 1 ? `Przystanek ${G.job.k + 1} z ${G.job.stops.length}: ` : 'Cel: ') : 'Nawigacja: ') + l.name + ', ' + l.area; put('tgoal', goal); put('tshort', (G.job ? (G.phase === 'pickup' ? 'Odbiór: ' : 'Cel: ') : '') + l.name); put('tdist', num((G.nav.left || 0) / 1000, 2) + ' km'); const left = G.job ? Math.ceil(G.job.limit - G.t) : 0; put('ttime', G.phase === 'ride' ? (left >= 0 ? `${left} s` : `spóźnienie ${-left} s`) : ''); put('tmini', G.phase === 'ride' ? `${left} s` : num((G.nav.left || 0) / 1000, 1) + ' km'); $('ttime').className = $('tmini').className = left < 0 ? 'late' : ''; put('tfare', G.job ? zl(G.job.fare) : ''); $('cwrap').hidden = G.phase !== 'ride'; put('cname', G.job?.trade ? 'Towar' : 'Komfort'); $('comf').style.width = G.comfort + '%'; put('cancel', G.job ? 'Anuluj' : 'Zakończ'); }
@@ -420,9 +430,9 @@ function drawCar(dt) {
 }
 function frame(dt, draw = true) {
   const paused = G.mode === 'play' && anyOpen(); if (G.mode === 'play' && !paused) updateGame(dt); else if (G.mode === 'title') traffic.update(dt, P);
-  sky.set(G.hour); if (Math.abs(sky.night - nightSet) > .004) { nightSet = sky.night; world.setNight(nightSet); } sky.follow(P.x, P.z, dt); drawCar(paused ? 0 : dt); moveCamera(paused ? .0001 : dt); if (G.mode === 'play') updateHud(dt);
+  weather(paused ? 0 : dt, G.mode === 'play' && !paused); sky.set(G.hour); if (Math.abs(sky.night - nightSet) > .004) { nightSet = sky.night; world.setNight(nightSet); } sky.follow(P.x, P.z, dt); drawCar(paused ? 0 : dt); moveCamera(paused ? .0001 : dt); if (G.mode === 'play') updateHud(dt);
   cullTiles(); G.anim = (G.anim || 0) + dt; ring.userData.ar.position.y = Math.sin(G.anim * 3) * .5; ring.userData.ar.rotation.y = G.anim * 1.6; rider.userData.arm.rotation.z = -.25 + Math.sin(G.anim * 7) * .35; const f = G.anim % 9; fire.visible = f < 2.2; if (fire.visible) { const s = Math.sin(f / 2.2 * Math.PI); fire.scale.set(.4 + s, .5 + s * .6 + Math.sin(G.anim * 40) * .1, .5 + s * .6); fire.position.x = world.dragon[0] + (world.dragonDir || 1) * 2 * s; }
-  audio.update(Math.abs(P.v), keys.gas || tkeys.gas ? 1 : 0, P.slip, paused || G.mode === 'title'); if (draw) renderer.render(scene, camera);
+  audio.update(Math.abs(P.v), keys.gas || tkeys.gas ? 1 : 0, P.slip, paused || G.mode === 'title', wx); if (draw) renderer.render(scene, camera);
 }
 let last = performance.now(), slowT = 0, manual = false;
 function loop(t) { requestAnimationFrame(loop); if (manual) return; const raw = (t - last) / 1000, dt = Math.min(.05, raw); last = t; if (raw <= 0 || document.hidden) return; frame(dt);
@@ -434,5 +444,5 @@ $('play').onclick = () => { G.mode = 'play'; $('saved').hidden = true; $('title'
 // po publikacji nowej wersji strony wracamy w to samo miejsce
 window.claude?.hot?.snapshot?.(() => ({ x: P.x, z: P.z, h: P.h, b: P.battery, hour: G.hour }));
 const back = window.claude?.hot?.data; if (back && Number.isFinite(back.x)) { P.place(back.x, back.z, back.h); P.battery = back.b; G.hour = back.hour; }
-window.__taxi = { setMode, saveExit, snapshot, take, startRace, TRACKS, acceptGang, renderOffers, applyUp, store, hurt, repair, dmg, G, P, traffic, world, renderer, camera, scene, save, lots, lot, accept, setAP, useCar, onProp, setDest, frame, open, close, refreshOffers, navigate, riverDist, set manual(v) { manual = v; } };
+window.__taxi = { wx, setMode, saveExit, snapshot, take, startRace, TRACKS, acceptGang, renderOffers, applyUp, store, hurt, repair, dmg, G, P, traffic, world, renderer, camera, scene, save, lots, lot, accept, setAP, useCar, onProp, setDest, frame, open, close, refreshOffers, navigate, riverDist, set manual(v) { manual = v; } };
 requestAnimationFrame(loop);

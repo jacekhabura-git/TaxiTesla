@@ -20,6 +20,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 #street{font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cond{font-weight:700;font-size:13px}#cond.low{color:var(--red)}
 #lim{width:42px;height:42px;border-radius:50%;border:5px solid var(--red);background:#fff;display:grid;place-items:center;font:800 18px/1 'Barlow Semi Condensed',sans-serif;flex:none}#lim.over{background:var(--red);color:#fff}
+.signs{display:grid;justify-items:center;gap:3px;flex:none;width:46px}#wx{display:grid;justify-items:center;color:var(--soft);font-weight:700;font-size:11px;line-height:1;white-space:nowrap}#wx svg{width:21px;height:21px}#wx.slick{color:var(--blue)}#wx.ice{color:var(--red)}
 #trip,#offers{left:var(--l);top:calc(var(--t) + 112px);width:290px;padding:12px 14px}
 #tfold{display:none}
 .who{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.who b{font-size:17px;line-height:1.15}#cancel{color:var(--soft);font-weight:500;font-size:14px;padding:8px 0 8px 8px;margin:-8px 0}
