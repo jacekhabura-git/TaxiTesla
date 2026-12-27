@@ -7,7 +7,7 @@ const KEYS = [[0, '#07101f', '#1a2a42', '#8fa9d8', .35, .55, 1], [4.6, '#0d1a33'
 export class Sky {
   grey = new THREE.Color();
   constructor(scene, renderer, shadows) {
-    this.scene = scene;
+    this.scene = scene; this.exposure = renderer.toneMappingExposure;
     this.u = { top: { value: C('#2f7cc7') }, bot: { value: C('#c3dded') }, sun: { value: new THREE.Vector3(0, 1, 0) }, sc: { value: C('#fff') }, night: { value: 0 }, time: { value: 0 }, cov: { value: 0 }, dark: { value: 1 }, mist: { value: 0 } }; this.wx = { cloud: 0, gloom: 0, near: 160, far: 720, flash: 0 }; this.reach = 1; // wx: pogoda, reach: zasięg widoku w trybie oszczędnym
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ uniforms: this.u, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
       vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position*100.,1.); gl_Position=p; }',
@@ -26,6 +26,8 @@ export class Sky {
     const es = new THREE.Scene(), dome = this.dome.clone(); es.add(dome); const g = new THREE.Mesh(new THREE.CircleGeometry(90, 24).rotateX(-Math.PI / 2).translate(0, -4, 0), new THREE.MeshBasicMaterial({ color: '#6e7069' })); es.add(g); this.set(10.5);
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, .02, .1, 200).texture; pm.dispose();
   }
+  // three.js nakłada mgłę po mapowaniu tonów (NeutralToneMapping), więc jej kolor przeliczamy tak samo jak niebo
+  toned(c) { c.multiplyScalar(this.exposure); const m = Math.min(c.r, c.g, c.b), o = m < .08 ? m - 6.25 * m * m : .04; c.r -= o; c.g -= o; c.b -= o; const p = Math.max(c.r, c.g, c.b); if (p < .76) return c; const q = 1 - .0576 / (p + .24 - .76); c.multiplyScalar(q / p); const g = 1 - 1 / (.15 * (p - q) + 1); c.r += (q - c.r) * g; c.g += (q - c.g) * g; c.b += (q - c.b) * g; return c; }
   set(h) {
     h = (h + 24) % 24; let i = 1; while (KEYS[i][0] < h) i++; const a = KEYS[i - 1], b = KEYS[i], t = (h - a[0]) / (b[0] - a[0]); this.h = h;
     this.u.top.value.set(a[1]).lerp(C(b[1]), t); this.u.bot.value.set(a[2]).lerp(C(b[2]), t); const sc = C(a[3]).lerp(C(b[3]), t); this.night = lerp(a[6], b[6], t); this.u.night.value = this.night; this.u.sc.value.copy(sc);
@@ -33,7 +35,7 @@ export class Sky {
     // chmury i mgła szarzą niebo, przygaszają słońce i skracają widok
     const W = this.wx, bot = this.u.bot.value, top = this.u.top.value, l = (bot.r * .3 + bot.g * .59 + bot.b * .11) * (1 - W.gloom * .45); bot.lerp(this.grey.setRGB(l * .95, l, l * 1.06), W.cloud * .9); top.lerp(this.grey, W.cloud * .7); const mist = this.u.mist.value = Math.max(0, Math.min(1, (260 - W.far) / 110)); top.lerp(bot, mist); if (W.flash > 0) { const f = W.flash * .22; for (const c of [bot, top]) { c.r += f; c.g += f; c.b += f * 1.1; } } this.u.cov.value = W.cloud; this.u.dark.value = 1 - W.gloom * .4;
     this.dir = new THREE.Vector3(Math.cos(az), el, up ? .55 : -.4).normalize(); this.u.sun.value.copy(up ? new THREE.Vector3(Math.cos(day), Math.sin(day) * .95, .55).normalize() : new THREE.Vector3(0, -1, 0));
-    this.sun.color.copy(sc); this.sun.intensity = lerp(a[4], b[4], t) * (1 - W.cloud * .8); this.hemi.intensity = lerp(a[5], b[5], t) * (1 - W.gloom * .3) * (1 + (W.cover || 0) * .3) + W.flash * 1.1; this.hemi.color.copy(this.u.top.value).lerp(C('#ffffff'), .55); this.scene.fog.color.copy(this.u.bot.value); this.scene.environmentIntensity = lerp(1, .18, this.night) * (1 - W.cloud * .35); this.scene.fog.near = Math.min(W.near, W.far * this.reach * .4); this.scene.fog.far = Math.max(130, W.far * this.reach); this.night = Math.max(this.night, W.gloom);
+    this.sun.color.copy(sc); this.sun.intensity = lerp(a[4], b[4], t) * (1 - W.cloud * .8); this.hemi.intensity = lerp(a[5], b[5], t) * (1 - W.gloom * .3) * (1 + (W.cover || 0) * .3) + W.flash * 1.1; this.hemi.color.copy(this.u.top.value).lerp(C('#ffffff'), .55); this.toned(this.scene.fog.color.copy(this.u.bot.value)); this.scene.environmentIntensity = lerp(1, .18, this.night) * (1 - W.cloud * .35); this.scene.fog.near = Math.min(W.near, W.far * this.reach * .4); const far = W.vis ?? W.far; this.scene.fog.near += W.lift || 0; this.scene.fog.far = Math.max(Math.min(far, 200), far * this.reach) + (W.lift || 0); // lift: kamera z góry patrzy ponad mgłą this.night = Math.max(this.night, W.gloom);
   }
   follow(x, z, dt) { this.u.time.value += dt; const q = 150 / 2048 * 4, X = Math.round(x / q) * q, Z = Math.round(z / q) * q; this.sun.target.position.set(X, 0, Z); this.sun.position.set(X, 0, Z).addScaledVector(this.dir, 210); }
 }

@@ -5,7 +5,7 @@ import { nodes, edges, edgeById, at, off, nearest, onRoad, river, riverDist, lot
 import { Batch } from './batch.js';
 import { makeMaterials, Signs } from './textures.js';
 import { buildPlace } from './places.js';
-import { TYPES, CAR_COLORS, merge } from './cars.js';
+import { TYPES, CAR_COLORS, carMaterial, merge } from './cars.js';
 import { Props, signFace } from './props.js';
 
 export class Colliders {
@@ -256,7 +256,8 @@ export function buildWorld(scene, font) {
   const pc = document.createElement('canvas'); pc.width = pc.height = 128; { const g = pc.getContext('2d'), a = g.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, 'rgba(255,214,150,1)'); a.addColorStop(.45, 'rgba(255,200,130,.42)'); a.addColorStop(1, 'rgba(255,190,120,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); }
   const pool = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
   const poolRef = inst(new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2).translate(0, .02, 2.6), pool, lamps, (l, D) => { D.rotation.y = l[2]; }, { shadow: false, order: 2 });
-  for (const [i, t] of ['hatch', 'sedan', 'suv'].entries()) { const L = parked.filter((_, k) => k % 3 === i); if (L.length) inst(TYPES[t].geo(), VC, L, (p, D) => { D.rotation.y = p[2]; return pick(CAR_COLORS); }); }
+  const carM = carMaterial();
+  for (const [i, t] of ['hatch', 'sedan', 'suv'].entries()) { const L = parked.filter((_, k) => k % 3 === i); if (L.length) inst(TYPES[t].geo(), carM, L, (p, D) => { D.rotation.y = p[2]; return pick(CAR_COLORS); }); }
 
   for (const l of lamps) props.add({ kind: 'lamp', x: l[0], z: l[1], yaw: l[2], parts: [lampRef.get(l), bulbRef.get(l)], hide: [poolRef.get(l)] });
   // znaki: wspólny słupek i osobna tarcza dla każdego rodzaju

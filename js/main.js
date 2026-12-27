@@ -5,7 +5,7 @@ import { buildWorld } from './world.js';
 import { Sky } from './sky.js';
 import { Traffic } from './traffic.js';
 import { Player } from './player.js';
-import { makeVehicle, makeTruck, VEHICLES, PAINTS, TYPES, merge } from './cars.js';
+import { makeVehicle, makeTruck, carLight, carMaterial, painted, VEHICLES, PAINTS, TYPES, merge } from './cars.js';
 import { Wreck, Smoke } from './damage.js';
 import { STATIONS } from './radio.js';
 import { autopilot, nearestIdx } from './autopilot.js';
@@ -48,8 +48,8 @@ const lots = world.lots, lot = Object.fromEntries(lots.map((l) => [l.id, l])), P
 // --- pogoda ------------------------------------------------------------------
 const wx = new Weather(), wxU = { wxWet: { value: 0 }, wxCover: { value: 0 }, wxSky: { value: new THREE.Color() } }, falls = [false, true].map((s) => new Fall(THREE, scene, touch ? 1100 : 2400, s)); P.wx = wx; sky.wx = wx; coat(built, wxU); wx.setMode(save.wx);
 function weather(dt, run) {
-  if (wx.update(dt, run)) toast(wx.k.msg, '', 5); if (wx.thunder && run) audio.thunder(); traffic.mu = wx.grip(0); traffic.rain = wx.rain;
-  wxU.wxWet.value = wx.wet; wxU.wxCover.value = wx.cover; wxU.wxSky.value.copy(scene.fog.color); for (const f of falls) f.update(dt, wx, P, scene.fog.color);
+  if (wx.update(dt, run)) toast(wx.k.msg, '', 5); if (wx.thunder && run) audio.thunder(); traffic.mu = wx.grip(0); traffic.rain = wx.rain; traffic.mist = wx.far < 200; carLight.value = Math.max(sky.night, traffic.mist ? .8 : 0); wx.lift = G.mode === 'play' && !G.tow ? (G.cam === 3 ? 42 : G.cam === 1 ? 8 : 0) : 0;
+  wxU.wxWet.value = wx.wet; wxU.wxCover.value = wx.cover; wxU.wxSky.value.copy(sky.u.bot.value); for (const f of falls) f.update(dt, wx, P, scene.fog.color);
 }
 let car = null; const garage = {}; audio.on = save.sound; audio.tune(save.radio); traffic.onBeep = () => audio.beep();
 const shade = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4).rotateX(-Math.PI / 2), (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'); g.filter = 'blur(9px)'; g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(14, 14, 36, 100); return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }); })()); shade.position.y = .015; shade.renderOrder = 1;
@@ -170,7 +170,7 @@ function open(id) { $(id).hidden = false; for (const k in keys) keys[k] = 0; for
 function close(id) { $(id).hidden = true; }
 document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => close(b.dataset.close)));
 function renderPause() {
-  $('oSound').textContent = `Dźwięk: ${save.sound ? 'włączony' : 'wyłączony'}`; $('oRadio').textContent = `Radio: ${STATIONS[save.radio]}`; $('oQual').textContent = `Grafika: ${save.low ? 'oszczędna' : 'pełna'}`; $('oTime').textContent = `Pora dnia: ${String(Math.floor(G.hour)).padStart(2, '0')}:${String(Math.floor(G.hour % 1 * 60)).padStart(2, '0')}, przesuń o 3 godziny`; $('oWx').textContent = `Pogoda: ${save.wx === 'auto' ? `zmienna, teraz ${wx.k.name}` : `zawsze ${wx.k.name}`}`; $('oTow').textContent = 'Laweta do ładowarki (80 zł)'; $('oWipe').textContent = 'Zacznij grę od nowa'; $('oCost').textContent = `Koszty mandatów i napraw: ${save.costs ? 'włączone' : 'wyłączone'}`; $('oTow').disabled = !!G.tow || !!G.race; $('oReset').disabled = !!G.tow; $('oGang').textContent = save.gang ? `Gang: ${gang().name}` : 'Gangi taksówkarskie'; $('oGang').disabled = !!G.tow || !!G.race; $('oTime').disabled = !!G.race; $('oTrade').textContent = 'Handel: sklepy i zapasy'; $('oTrade').disabled = !!G.tow || !!G.race;
+  $('oSound').textContent = `Dźwięk: ${save.sound ? 'włączony' : 'wyłączony'}`; $('oRadio').textContent = `Radio: ${STATIONS[save.radio]}`; $('oQual').textContent = `Grafika: ${save.low ? 'oszczędna' : 'pełna'}`; $('oTime').textContent = `Pora dnia: ${String(Math.floor(G.hour)).padStart(2, '0')}:${String(Math.floor(G.hour % 1 * 60)).padStart(2, '0')}, przesuń o 3 godziny`; $('oWx').textContent = `Pogoda: ${save.wx === 'auto' ? `zmienna, teraz ${wx.k.name}` : `zawsze ${wx.k.name}`}`; $('oTow').textContent = 'Laweta do ładowarki (80 zł)'; $('oWipe').textContent = 'Zacznij grę od nowa'; $('oCost').textContent = `Koszty mandatów i napraw: ${save.costs ? 'włączone' : 'wyłączone'}`; $('oTow').disabled = !!G.tow || !!G.race; $('oReset').disabled = !!G.tow; $('oGang').textContent = save.gang ? `Gang i nocne wyścigi: ${gang().name}` : 'Gangi i nocne wyścigi'; $('oGang').disabled = !!G.tow || !!G.race; $('oTime').disabled = !!G.race; $('oTrade').textContent = 'Handel: sklepy i zapasy'; $('oTrade').disabled = !!G.tow || !!G.race;
   $('stats').textContent = `Kursy: ${save.rides}. Zlecenia specjalne: ${save.done.length} z ${STORIES.length}. Miejsca: ${save.visited.length} z ${lots.length}. Najlepszy kurs: ${zl(save.best)}.`;
 }
 $('oSound').onclick = () => { save.sound = !save.sound; audio.mute(save.sound); store(); renderPause(); };
@@ -344,13 +344,13 @@ function saveExit() {
   if (app) { app.zamknij(JSON.stringify(save)); return; } // aplikacja sama się zamyka
   close('pause'); setAP(false); for (const k in keys) keys[k] = 0; G.mode = 'title'; P.vx = P.vz = P.v = P.speed = 0; $('hud').hidden = true; $('title').hidden = false; startLabel(); $('saved').hidden = false; try { window.close(); } catch { /* przeglądarka zamyka tylko okna otwarte przez stronę */ }
 }
-const rivalCars = [];
+const rivalCars = [], rivalM = carMaterial();
 function startRace(t) {
   if (G.phase !== 'free' || !save.gang) return; sayT = Math.min(sayT, .01); const F = $('fade'); G.phase = 'race'; G.free = null; setAP(false); setDest(null); G.offers = []; F.children[0].textContent = t.name; F.children[1].textContent = 'Zbliża się północ. Światła migają, ulice są puste.'; F.classList.add('on');
   G.race = { track: t, T: trackPath(t), t: -7, rivals: [], me: { s: 0 }, pos: 4, off: 0, set: false };
 }
 function rivalCar(k) {
-  if (rivalCars[k]) return rivalCars[k]; const [, color, type] = RIVALS[k], m = new THREE.Mesh(TYPES[type].geo(), new THREE.MeshLambertMaterial({ vertexColors: true, color })), n = new THREE.Mesh(neon.geometry, neon.material.clone()), hl = new THREE.Mesh(new THREE.PlaneGeometry(5, 13).rotateX(-Math.PI / 2).translate(0, 0, 9), neon.material.clone());
+  if (rivalCars[k]) return rivalCars[k]; const [, color, type] = RIVALS[k], m = new THREE.Mesh(painted(type, color), rivalM), n = new THREE.Mesh(neon.geometry, neon.material.clone()), hl = new THREE.Mesh(new THREE.PlaneGeometry(5, 13).rotateX(-Math.PI / 2).translate(0, 0, 9), neon.material.clone());
   m.castShadow = true; n.position.y = .03; hl.position.y = .04; n.renderOrder = hl.renderOrder = 2; n.material.color.set(color); n.material.opacity = .7; hl.material.color.set('#fff1c9'); hl.material.opacity = .35; m.add(n, hl); return (rivalCars[k] = m);
 }
 function setupRace() {

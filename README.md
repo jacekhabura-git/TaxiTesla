@@ -38,6 +38,7 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 
 - Są trzy gangi: Nocne Obwarzanki, Smocza Brygada i Chmura z Balic. Każdy ma własny bonus, neon pod autem i pięć misji fabularnych, a potem kolejne zlecenia bez końca. Część zadań ma przystanki po drodze, kruchy ładunek albo krótki czas.
 - Za zadania i wyścigi rośnie szacunek, a z nim stopień w gangu i stawki.
+- Wyścigi: Pauza → „Gangi i nocne wyścigi” (klawisz G), po dołączeniu do gangu na dole okna.
 - Członkowie gangu ścigają się z trzema rywalami na trzech trasach. Po ulicach prawie nic wtedy nie jeździ.
 - Między 23 a 5 światła migają na żółto, a ruch jest dużo mniejszy, także poza wyścigami.
 
@@ -54,6 +55,7 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 - Słońce, chmury, deszcz, burza, mgła i śnieg zmieniają się same co 1,5 do 3 minut. W pauzie można wybrać jedną na stałe.
 - Od pogody zależą hamowanie, przyspieszenie, skręt i poślizg. Droga schnie, a śnieg topnieje stopniowo. Przy dużej prędkości w deszczu pojawia się aquaplaning, a w burzy boczny wiatr.
 - Autopilot, inne auta i rywale w wyścigach zwalniają na śliskiej drodze, a czas na kurs jest wtedy dłuższy.
+- Mgła jest gęsta: widać od około 45 do 70 metrów.
 - Liczby są w `js/weather.js`, test: `node tests/pogoda.cjs`.
 
 ## Zapis

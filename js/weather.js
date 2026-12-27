@@ -5,7 +5,7 @@ export const KINDS = {
   chmury: { name: 'chmury', cloud: .75, gloom: .08, near: 120, far: 660, rain: 0, snow: 0, wet: 0, cover: 0, wind: 0, next: { slonce: 3, deszcz: 4, snieg: 2, mgla: 1 }, msg: 'Zbierają się chmury.' },
   deszcz: { name: 'deszcz', cloud: .95, gloom: .3, near: 35, far: 430, rain: .6, snow: 0, wet: .8, cover: 0, wind: .15, next: { chmury: 4, burza: 3, slonce: 1 }, msg: 'Pada deszcz. Droga robi się śliska, hamuj wcześniej.' },
   burza: { name: 'burza', cloud: 1, gloom: .5, near: 20, far: 330, rain: 1, snow: 0, wet: 1, cover: 0, wind: 1, next: { deszcz: 4, chmury: 2 }, msg: 'Burza! Wiatr spycha auto, a przy dużej prędkości koła płyną po wodzie.' },
-  mgla: { name: 'mgła', cloud: .7, gloom: .3, near: 5, far: 135, rain: 0, snow: 0, wet: .25, cover: 0, wind: 0, next: { slonce: 3, chmury: 3 }, msg: 'Schodzi mgła. Mało widać, jedź ostrożnie.' },
+  mgla: { name: 'mgła', cloud: .7, gloom: .3, near: 1, far: 58, rain: 0, snow: 0, wet: .25, cover: 0, wind: 0, next: { slonce: 3, chmury: 3 }, msg: 'Gęsta mgła. Widać na kilkadziesiąt metrów, jedź powoli.' },
   snieg: { name: 'śnieg', cloud: .95, gloom: .25, near: 15, far: 300, rain: 0, snow: 1, wet: .3, cover: 1, wind: .25, next: { chmury: 3, slonce: 2 }, msg: 'Sypie śnieg. Hamujesz dużo dłużej, a auto łatwo wpada w poślizg.' },
 };
 export const MODES = ['auto', ...Object.keys(KINDS)];
@@ -15,7 +15,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (a, b, dt, t) => 
 export const gripOf = (wet, cover, v = 0) => clamp(1 - .4 * wet - .52 * cover - .2 * Math.max(0, wet - .3) * (1 - cover) * clamp((Math.abs(v) - 18) / 12, 0, 1), .36, 1);
 
 export class Weather {
-  constructor(rnd = Math.random) { this.rnd = rnd; this.mode = 'auto'; this.left = 70; this.t = 0; this.flash = 0; this.bolt = 9; this.gust = 0; this.set('slonce', true); }
+  constructor(rnd = Math.random) { this.rnd = rnd; this.mode = 'auto'; this.left = 70; this.t = 0; this.flash = 0; this.bolt = 9; this.gust = 0; this.lift = 0; this.set('slonce', true); }
   get k() { return KINDS[this.kind]; }
   set(kind, now = false) { this.kind = kind; if (now) { const k = this.k; Object.assign(this, { cloud: k.cloud, gloom: k.gloom, near: k.near, far: k.far, rain: k.rain, snow: k.snow, wet: k.wet, cover: k.cover, wind: k.wind }); } }
   setMode(m) { this.mode = MODES.includes(m) ? m : 'auto'; if (this.mode !== 'auto' && this.mode !== this.kind) { this.set(this.mode); return true; } if (this.mode === 'auto') this.left = Math.min(this.left, 40); return false; }
@@ -28,6 +28,7 @@ export class Weather {
     this.cover = ease(this.cover, k.cover, dt, k.cover > this.cover ? 22 : 30);
     this.wet = ease(this.wet, Math.max(k.wet, Math.min(.8, this.cover * (1 - k.cover) * 1.6)), dt, k.wet > this.wet ? 9 : 32); // śnieg topnieje i zostawia wodę
     this.gust = this.wind * (Math.sin(this.t * .7) * .6 + Math.sin(this.t * 1.9 + 1) * .4);
+    this.vis = this.far * (this.far < 200 ? 1 + .16 * Math.sin(this.t * .21) + .08 * Math.sin(this.t * .53) : 1); // mgła raz gęstnieje, raz rzednie
     this.thunder = false; this.flash = Math.max(0, this.flash - dt * 2.2);
     if (this.kind === 'burza' && this.wind > .5 && (this.bolt -= dt) <= 0) { this.bolt = 9 + this.rnd() * 13; this.flash = 1; this.thunder = true; }
     return changed;
@@ -44,7 +45,8 @@ export function coat(objects, u) {
   for (const o of objects) o.traverse((q) => { for (const m of [q.material].flat()) {
     if (!m || seen.has(m) || !(m.isMeshLambertMaterial || m.isMeshStandardMaterial) || m.name === 'water') continue; seen.add(m);
     const g = m.userData?.ground, hard = g && [-7, -6, -5, -4].includes(m.userData.order), k = { value: [g ? (m.userData.order >= -5 ? .5 : hard ? .8 : 1) : .9, hard ? 1 : 0] };
-    m.onBeforeCompile = (s) => {
+    const patch = m.userData?.patch; m.onBeforeCompile = (s) => {
+      patch?.(s);
       Object.assign(s.uniforms, u, { wxK: k });
       s.vertexShader = 'varying vec3 wxP; varying vec3 wxN;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 q=vec4(transformed,1.); vec3 n=objectNormal;
@@ -59,7 +61,7 @@ export function coat(objects, u) {
         .replace('#include <opaque_fragment>', `if(wxWet*wxK.y>.01){ vec3 v=normalize(cameraPosition-wxP); float f=pow(1.-max(v.y,0.),4.),p=smoothstep(.55,.72,wxn(wxP.xz*.16)*.7+wxn(wxP.xz*.6)*.3); outgoingLight=mix(outgoingLight,wxSky,clamp(wxWet*(1.-wxS)*(f*.5+p*(.12+f*.4)),0.,.85)); }
         #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'wx'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => (patch ? 'wx-car' : 'wx'); m.needsUpdate = true;
   } });
 }
 

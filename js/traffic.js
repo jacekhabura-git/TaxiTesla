@@ -1,7 +1,7 @@
 // Ruch uliczny, sygnalizacja i piesi. Pojazdy żyją w promieniu wokół gracza i są przenoszone, gdy zostaną daleko.
 import * as THREE from '../vendor/three.module.min.js';
 import { nodes, edges, lanePos, trimStart, trimEnd, turnCurve, off, armOf, nearest } from './roads.js';
-import { TYPES, CAR_COLORS, merge } from './cars.js';
+import { TYPES, CAR_COLORS, carMaterial, merge } from './cars.js';
 
 const pick = (a) => a[Math.random() * a.length | 0];
 export const CYCLE = 24;
@@ -15,11 +15,11 @@ const endNode = (e, dir) => nodes[dir > 0 ? e.b : e.a];
 export class Traffic {
   constructor(scene, world, { cars = 34, peds = 44 } = {}) {
     this.world = world; this.time = 0; this.cars = []; this.peds = []; this.scene = scene;
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), D = this.D = new THREE.Object3D();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), paint = carMaterial(), D = this.D = new THREE.Object3D();
     this.meshes = {};
     const plan = ['hatch', 'sedan', 'suv', 'hatch', 'van', 'sedan', 'suv', 'hatch', 'bus', 'sedan'];
     for (let i = 0; i < cars; i++) { const type = plan[i % plan.length], T = TYPES[type]; this.cars.push({ type, len: T.len, hw: T.hw, r: T.hw, x: 0, z: -9999, tx: 1, tz: 0, v: 0, wait: 0, stun: 0, dead: true, color: type === 'bus' ? '#ffffff' : type === 'van' ? pick(['#ffffff', '#e9eaec', '#f0b323']) : pick(CAR_COLORS) }); }
-    for (const t in TYPES) { const L = this.cars.filter((c) => c.type === t), m = new THREE.InstancedMesh(TYPES[t].geo(), mat, Math.max(1, L.length)); m.count = L.length; m.frustumCulled = false; m.castShadow = true; L.forEach((c, i) => { c.i = i; m.setColorAt(i, new THREE.Color(c.color)); }); scene.add(m); this.meshes[t] = m; }
+    for (const t in TYPES) { const L = this.cars.filter((c) => c.type === t), m = new THREE.InstancedMesh(TYPES[t].geo(), paint, Math.max(1, L.length)); m.count = L.length; m.frustumCulled = false; m.castShadow = true; L.forEach((c, i) => { c.i = i; m.setColorAt(i, new THREE.Color(c.color)); }); scene.add(m); this.meshes[t] = m; }
     // piesi: tułów z rękami, głowa z włosami, dwie nogi
     const statics = world.people.map(([x, z, a]) => ({ x, z, a, still: true, phase: Math.random() * 6, sc: .9 + Math.random() * .2 }));
     for (let i = 0; i < peds; i++) this.peds.push({ x: 0, z: -9999, a: 0, phase: Math.random() * 6, sc: .88 + Math.random() * .22, v: 1.1 + Math.random() * .7, dead: true });
@@ -73,7 +73,7 @@ export class Traffic {
       if (ci >= this.carCap && (c.dead || Math.hypot(c.x - P.x, c.z - P.z) > 200)) { c.dead = true; c.x = 0; c.z = -9999; c.v = 0; continue; }
       if (c.dead || Math.hypot(c.x - P.x, c.z - P.z) > 360) { c.dead = !this.placeCar(c, P, this.time < 1); if (c.dead) { c.x = 0; c.z = -9999; continue; } }
       if (c.stun > 0) { c.stun -= dt; c.v = 0; c.x += c.ox * dt; c.z += c.oz * dt; c.ox *= 1 - 4 * dt; c.oz *= 1 - 4 * dt; c.off = [c.x, c.z]; continue; }
-      let want = Math.min(c.e.limit / 3.6, 21) * c.cruise * (.6 + .4 * mu) * (c.type === 'bus' ? .85 : 1), stop = 1e9;
+      let want = Math.min(c.e.limit / 3.6, 21) * c.cruise * (.6 + .4 * mu) * (this.mist ? .7 : 1) * (c.type === 'bus' ? .85 : 1), stop = 1e9;
       const reach = 9 + c.v * 1.6;
       if (c.mode === 'road') {
         const end = c.e.len - (c.dir > 0 ? c.e.trimB : c.e.trimA), n = endNode(c.e, c.dir), left = end - c.s;

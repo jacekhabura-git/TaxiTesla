@@ -93,7 +93,7 @@ function makeTesla(env) {
 }
 
 // Pojazdy w ruchu: jeden zlany model na typ, kolor nadwozia z instancji
-const W = '#ffffff', G = '#1a232b', B = '#17191b', H = '#fff6d8', R = '#c81e1e', RIM = '#8b9095';
+const W = '#ffffff', G = '#33444f', B = '#1d2023', H = '#fff6d8', R = '#c81e1e', RIM = '#8b9095';
 const wheels = (x, zs, r = .33) => zs.flatMap((z) => [-1, 1].flatMap((s) => [[wheel(r, .24, x * s, r, z, 12), B], [wheel(r * .62, .02, (x + .125) * s, r, z, 10), RIM]]));
 const lights = (w, yf, zf, yr, zr) => [-1, 1].flatMap((s) => [[box(.32, .13, .08, w * s, yf, zf), H], [box(.26, .16, .08, w * s, yr, zr), R]]);
 export const TYPES = {
@@ -114,7 +114,23 @@ export const TYPES = {
     ...[-4.6, -2.6, -.6, 1.4, 3.4].flatMap((z) => [-1, 1].map((s) => [box(.05, 1.15, .14, 1.24 * s, 2.2, z), '#1c5fb0'])), [box(1.5, .26, .06, 0, 2.93, 5.66), '#ffb13d'], [box(2.2, 1.3, .06, 0, 2.1, 5.64), G],
     ...wheels(1.16, [-3.3, 3.7], .48), ...lights(.95, .75, 5.66, .95, -5.66)]) },
 };
-export const CAR_COLORS = ['#e9eaec', '#c8ccd0', '#7d8388', '#2b2f33', '#8f1f24', '#23456f', '#2f5e47', '#b98a3a', '#dfe3e6', '#5b7f9b'];
+// Kolor z instancji barwi tylko nadwozie (białe wierzchołki). Szyby, koła i lampy zachowują swój, a lampy świecą po zmroku.
+export const carLight = { value: 0 };
+export function carMaterial() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.userData.patch = (s) => {
+    s.uniforms.carLight = carLight;
+    s.vertexShader = 'varying float carGlow;\n' + s.vertexShader.replace('#include <color_vertex>', `vColor=color; carGlow=color.r>.99&&color.g>.8&&color.b<.95?1.:color.r>.5&&color.g<.03?.75:0.;
+      #ifdef USE_INSTANCING_COLOR
+        if(min(color.g,color.b)>.99) vColor=instanceColor;
+      #endif`);
+    s.fragmentShader = 'varying float carGlow; uniform float carLight;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vColor*carGlow*(.12+carLight*1.6);');
+  };
+  m.onBeforeCompile = m.userData.patch; m.customProgramCacheKey = () => 'car'; return m;
+}
+// ten sam model w jednym kolorze, bez instancji
+export function painted(type, color) { const g = TYPES[type].geo(), a = g.attributes.color.array, c = new THREE.Color(color); for (let i = 0; i < a.length; i += 3) if (Math.min(a[i], a[i + 1], a[i + 2]) > .99) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } return g; }
+export const CAR_COLORS = ['#e9eaec', '#c8ccd0', '#7d8388', '#565d64', '#8f1f24', '#23456f', '#2f5e47', '#b98a3a', '#dfe3e6', '#5b7f9b'];
 
 // Pojazdy do wyboru w garażu. need: cargo = kursy z meblami, group = kursy grupowe.
 export const VEHICLES = {
