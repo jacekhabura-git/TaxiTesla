@@ -90,13 +90,14 @@ export function buildPlace(p, k) {
       pylon(w / 2 - 5, 4, 13, 'KFC', { bg: '#c4122f', fg: '#fff', size: 112 }, 8, 4);
       b.cyl(w / 2 - 5, 4, 2.2, 15.4, 18, '#c4122f', 16); b.cyl(w / 2 - 5, 4, 2.4, 18, 18.6, '#fff', 16);
     },
-    orlen() {
+    orlen() { // każda stacja paliw: ten sam budynek, inny kolor i nazwa
+      const C = p.color, N = p.brand;
       lot('#85878a');
-      b.box('flat', 6, 15, 30, 1.3, 13, '#f4f4f4', { y: 5.4 }); b.box('flat', 6, 15, 30.4, .55, 13.4, '#e2001a', { y: 5.7 });
-      for (const x of [-4, 6, 16]) { b.cyl(x, 15, .28, 0, 5.4, '#dcdcdc'); box('flat', x, 13, 1, 1.8, 1.6, '#e2001a'); b.box('flat', x, 17, 1, 1.8, 1.6, '#f4f4f4'); b.box('mark', x, 15, 3, .02, 9, '#c9c9c9', { top: 'mark' }); }
-      box('flat', 4, 40, 26, 5, 12, '#f1f1ef'); b.box('glass', 4, 33.8, 22, 3.4, .6, '#e4f1f7'); band(4, 40, 26, 12, 4.4, 1, '#e2001a');
-      sign(6, 6, 8.1, 9, 1.2, 'ORLEN', { bg: '#fff', fg: '#e2001a' }); sign(4, 4.9, 33.5, 12, 1.4, 'ORLEN · Stop & Kawa', { bg: '#e2001a', fg: '#fff' });
-      pylon(-w / 2 + 5, 4, 12, 'ORLEN', { bg: '#e2001a', fg: '#fff' }, 7, 3); sign(-w / 2 + 5, 6, 3.6, 6, 1.8, 'EV 1,89', { bg: '#1c1f22', fg: '#5fe08a' });
+      b.box('flat', 6, 15, 30, 1.3, 13, '#f4f4f4', { y: 5.4 }); b.box('flat', 6, 15, 30.4, .55, 13.4, C, { y: 5.7 });
+      for (const x of [-4, 6, 16]) { b.cyl(x, 15, .28, 0, 5.4, '#dcdcdc'); box('flat', x, 13, 1, 1.8, 1.6, C); b.box('flat', x, 17, 1, 1.8, 1.6, '#f4f4f4'); b.box('mark', x, 15, 3, .02, 9, '#c9c9c9', { top: 'mark' }); }
+      box('flat', 4, 40, 26, 5, 12, '#f1f1ef'); b.box('glass', 4, 33.8, 22, 3.4, .6, '#e4f1f7'); band(4, 40, 26, 12, 4.4, 1, C);
+      sign(6, 6, 8.1, 9, 1.2, N, { bg: '#fff', fg: C }); sign(4, 4.9, 33.5, 12, 1.4, `${N} · Stop & Kawa`, { bg: C, fg: '#fff' });
+      pylon(-w / 2 + 5, 4, 12, N, { bg: C, fg: '#fff' }, 7, 3); sign(-w / 2 + 5, 6, 3.6, 6, 1.8, 'EV 1,89', { bg: '#1c1f22', fg: '#5fe08a' });
     },
     offices() {
       lot('#b9b7b0'); rows(9, .7);

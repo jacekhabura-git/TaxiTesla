@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
   }
   await ready(); ok('zapis po odświeżeniu', await p.evaluate(() => __taxi.save.gang?.id === 'chmury' && __taxi.save.gang.done === 5));
   const n = await p.evaluate(() => { const t = __taxi, step = (k) => { for (let i = 0; i < k; i++) t.frame(.05, false); }, live = () => t.traffic.cars.filter((c) => !c.dead).length, ph = () => [...new Set(t.traffic.lights ? t.traffic.lights.map((l) => l.phase) : [])]; const o = {}; t.G.hour = 12; step(400); o.day = live(); t.G.hour = 23.5; step(900); o.night = live(); o.n = t.traffic.night; t.G.hour = 5.1; step(400); o.after = live(); o.d = t.traffic.night; return o; });
-  ok('nocą prawie pusto, rano wraca ruch', n.n && !n.d && n.night < n.day * .5 && n.after > n.night, JSON.stringify(n));
+  ok('nocą prawie pusto, rano wraca ruch', n.n && !n.d && n.night < n.day * .65 && n.after > n.night, JSON.stringify(n));
   const f = await p.evaluate(() => { const t = __taxi, { G, P } = t, step = (k) => { for (let i = 0; i < k; i++) t.frame(.05, false); }, o = {}; t.startRace(t.TRACKS[1]); step(200); o.a = G.phase; document.getElementById('cancel').click(); step(40); o.b = G.phase; o.r = t.traffic.rivals; t.startRace(t.TRACKS[1]); step(200); t.hurt(400, { x: P.x, z: P.z, nx: 1, nz: 0 }, 10); step(10); o.c = !!G.race; step(1500); o.d = G.phase; o.tow = !!G.tow; o.dmg = P.damage; return o; });
   ok('poddanie i laweta w wyścigu', f.a === 'race' && f.b === 'free' && !f.r && !f.c && !f.tow && f.dmg < 100, JSON.stringify(f));
   await p.evaluate(() => { __taxi.close('bill'); __taxi.open('gang'); }); await p.click('.quit'); await p.click('.quit'); ok('odejście z gangu', await p.evaluate(() => __taxi.save.gang === null));

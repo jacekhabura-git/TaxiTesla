@@ -5,7 +5,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function nearestIdx(path, P, from = 0, span = 40) { let b = from, bd = 1e9; for (let i = Math.max(0, from - 4); i < Math.min(path.length, from + span); i++) { const d = Math.hypot(path[i].x - P.x, path[i].z - P.z); if (d < bd) { bd = d; b = i; } } return [b, bd]; }
 
 export function autopilot(P, nav, traffic, dt) {
-  const { path, route } = nav, mu = Math.sqrt(P.mu ?? 1); if (!path) return { gas: 0, brake: 1, steer: 0 };
+  const { path, route } = nav, mu = Math.sqrt(P.mu ?? 1); if (!path) return { gas: 0, brake: P.v > .5 ? 1 : 0, steer: 0 };
   const i = nav.idx, L = 4.5 + Math.abs(P.v) * .5; let j = i, acc = 0; while (j < path.length - 1 && acc < L) { acc += Math.hypot(path[j + 1].x - path[j].x, path[j + 1].z - path[j].z); j++; }
   const q = path[j], diff = wrap(Math.atan2(q.x - P.x, q.z - P.z) - P.h), ang = Math.atan(2 * P.wb * Math.sin(diff) / Math.max(4, L)), maxS = .56 / (1 + Math.max(0, Math.abs(P.v) - 4) * .075);
   let steer = Math.max(-1, Math.min(1, -ang / maxS)), hop = route.hops[path[i].hop], lim = hop.e.limit / 3.6 * (.55 + .45 * mu) * (P.wx && P.wx.far < 200 ? .7 : 1); if (Math.abs(diff) > 1.6) { steer = diff > 0 ? -1 : 1; lim = 3.2; } else if (Math.abs(diff) > .7) lim = Math.min(lim, 5);

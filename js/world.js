@@ -37,7 +37,7 @@ export function buildWorld(scene, font) {
   const mats = makeMaterials(), b = new Batch(mats), rnd = mulberry(1257), signs = new Signs(font), col = new Colliders(), props = new Props(), boards = [], posts = [];
   const pick = (a) => a[rnd() * a.length | 0], lots = POIS.map(lotOf), placed = lots.filter((l) => l.w).map((l) => l.obb);
   const reserved = RESERVED.map(([x, z, hw, hd]) => ({ x, z, nx: 0, nz: 1, hw, hd }));
-  const trees = [], pines = [], lamps = [], parked = [], people = [], chargers = [];
+  const trees = [], pines = [], lamps = [], parked = [], people = [], chargers = [], pumps = [];
   mats.sign = null;
   const solid = (x, z, w, d) => { const [X, , Z] = b.P(x, 0, z); col.add({ x: X, z: Z, nx: b.f.nx, nz: b.f.nz, hw: w / 2, hd: d / 2 }); };
   const addTree = (x, z, s, pine) => { (pine ? pines : trees).push([x, z, s * (.85 + rnd() * .4), rnd()]); if (s > .5) col.add({ x, z, r: .35 }); };
@@ -125,11 +125,12 @@ export function buildWorld(scene, font) {
   };
   for (const l of lots) buildPlace(l, kit);
   for (const l of lots) if (l.charger) {
-    const x = -l.w / 2 + (l.id === 'm1' || l.id === 'lidl' || l.id === 'orlen' ? 11 : 13), sgn = l.id === 'ikea' ? 1 : -1; b.frame(l.fx, l.fz, l.nx, l.nz);
-    const cx = l.id === 'orlen' ? 25 : sgn * -x; b.flat('road', cx - 6, .2, cx + 6, 6.6, '#3c7a55');
+    const x = -l.w / 2 + (l.id === 'm1' || l.id === 'lidl' ? 11 : 13), sgn = l.id === 'ikea' ? 1 : -1; b.frame(l.fx, l.fz, l.nx, l.nz);
+    const cx = l.fuel ? 25 : sgn * -x; b.flat('road', cx - 6, .2, cx + 6, 6.6, '#3c7a55');
     for (let i = -1; i < 2; i++) { b.box('flat', cx + i * 4, 7.4, .8, 2.1, .45, '#f7f7f7'); b.box('lit', cx + i * 4, 7.14, .3, 1.3, .08, '#d3222a', { y: .5 }); b.flat('mark', cx + i * 4 - 2, .4, cx + i * 4 - 1.86, 6.4, '#fff'); solid(cx + i * 4, 7.4, .8, .45); }
     sign(cx, 3.3, 7.6, 5.4, 1.35, 'Ładowanie', { bg: '#1c1f22', fg: '#fff' }); b.cyl(cx, 7.7, .08, 0, 3, '#777', 6);
-    const [X, , Z] = b.P(cx, 0, 3); chargers.push({ x: X, z: Z, name: l.name, poi: l.id });
+    const [X, , Z] = b.P(cx, 0, 3); chargers.push({ x: X, z: Z, r: 8, name: l.name, poi: l.id });
+    if (l.fuel) { const [x, , z] = b.P(1, 0, 15); pumps.push({ x, z, r: 17, name: l.name, poi: l.id }); }
   }
   // zaparkowane auta nie mogą stać na polu ładowania
   for (let i = parked.length - 1; i >= 0; i--) if (chargers.some((c) => Math.hypot(c.x - parked[i][0], c.z - parked[i][1]) < 8)) parked.splice(i, 1);
@@ -295,5 +296,5 @@ export function buildWorld(scene, font) {
     jet.visible = jt < 60; const back = jt < 26; jet.position.set(x, y, z); jet.rotation.set(0, back ? Math.PI : jt < 34 ? Math.PI * (1 - E((jt - 27) / 6)) : 0, p, 'YXZ');
     return jet; }
   function setNight(n) { rl.material.color.setScalar(.35 + n * .65); for (const m of lit) m.emissiveIntensity = n * .95; mats.lit.emissiveIntensity = n * .5; pool.opacity = n * .62; bulb.color.set(n > .3 ? '#ffe2ad' : '#d8d8d0'); mats.hill.color.setScalar(1 - n * .6); mats.sign.color.setScalar(1 - n * .08); }
-  return { updateJet, jet, props, lots, chargers, stops, people, colliders: col, updateSignals, setNight, dragon, stats: { trees: trees.length + pines.length, lamps: lamps.length, placed: placed.length, signs: signs.i } };
+  return { updateJet, jet, props, lots, chargers, pumps, stops, people, colliders: col, updateSignals, setNight, dragon, stats: { trees: trees.length + pines.length, lamps: lamps.length, placed: placed.length, signs: signs.i } };
 }

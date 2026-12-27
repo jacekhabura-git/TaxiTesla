@@ -4,7 +4,7 @@ import { BOUNDS } from './map.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Player {
-  constructor() { Object.assign(this, { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, speed: 0, v: 0, tx: 0, tz: 1, battery: 100, damage: 0, odo: 0, power: 1, cap: 1, comfortK: 1, slip: 0, acc: 0, lat: 0, reverse: false, braking: false, len: 4.7, hw: .95, wb: 2.85, top: 44, pedal: 0, pull: 0, wx: null, mu: 1 }); }
+  constructor() { Object.assign(this, { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, speed: 0, v: 0, tx: 0, tz: 1, battery: 100, damage: 0, odo: 0, power: 1, cap: 1, comfortK: 1, slip: 0, acc: 0, lat: 0, reverse: false, braking: false, len: 4.7, hw: .95, wb: 2.85, top: 44, pedal: 0, pull: 0, wx: null, mu: 1, ev: true }); }
   place(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, v: 0, steer: 0, speed: 0, tx: Math.sin(h), tz: Math.cos(h) }); }
   resetToRoad() { const n = nearest(this.x, this.z, true), p0 = off(n.e, n.s, 0), d = p0.tx * this.tx + p0.tz * this.tz >= 0 ? 1 : -1, s = clamp(n.s, n.e.trimA + 8, n.e.len - n.e.trimB - 8), p = off(n.e, s, d * (n.e.half / 2)); this.place(p.x, p.z, Math.atan2(p.tx * d, p.tz * d)); }
   circles = () => [-1, 0, 1].map((k) => { const o = k * (this.len / 2 - this.hw); return [this.x + this.tx * o, this.z + this.tz * o, this.hw]; });
@@ -35,6 +35,6 @@ export class Player {
     traffic.collide(this, this.circles, hit);
     this.v = this.vx * nfx + this.vz * nfz; this.speed = Math.hypot(this.vx, this.vz); this.reverse = this.v < -.3;
     this.acc += ((this.v - v0) / dt - this.acc) * Math.min(1, dt * 8); this.lat = yaw * this.v; this.odo += this.speed * dt; this.road = road;
-    if (this.speed > .5) this.battery = clamp(this.battery - this.speed * dt * (.0068 + this.speed * .00016) / this.cap + (a < 0 && !this.braking && this.v > 2 ? dt * .035 : 0), 0, 100);
+    if (this.speed > .5) this.battery = clamp(this.battery - this.speed * dt * (.0068 + this.speed * .00016) / this.cap + (this.ev && a < 0 && !this.braking && this.v > 2 ? dt * .035 : 0), 0, 100);
   }
 }

@@ -50,6 +50,13 @@ Otwarcie `index.html` prosto z dysku nie zadziała, bo przeglądarki blokują wt
 - Po każdym zleceniu sklepy sprzedają to, co mają na półkach. Puste półki nie zarabiają.
 - Pojazd ogranicza liczbę hurtowni na jedno zlecenie: mały klasyk 1, Tesla i SUV 2, Škoda kombi i mikrobus 3, dostawczy 4.
 
+## Prąd i paliwo
+
+- Tesla jeździ na prąd, pozostałe auta na benzynę. Każde auto ma własny zapas.
+- Poniżej 25% pod pulpitem pojawia się czerwony przycisk z zasięgiem i najbliższą stacją. Otwiera mapę z trzema najbliższymi ładowarkami albo stacjami paliw, dotknięcie nazwy ustawia trasę. Mapę otwiera też klawisz B albo M.
+- Trwający kurs czeka: czas stoi, a po naładowaniu nawigacja sama wraca do celu.
+- Stacji paliw jest sześć (`fuel: 1` w `js/map.js`), ładowarek trzynaście. Test: `node tests/energia.cjs`.
+
 ## Pogoda
 
 - Słońce, chmury, deszcz, burza, mgła i śnieg zmieniają się same co 1,5 do 3 minut. W pauzie można wybrać jedną na stałe.

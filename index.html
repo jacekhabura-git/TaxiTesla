@@ -17,12 +17,14 @@
     <div class="speed"><b id="spd">0</b><span>km/h</span></div>
     <div class="side">
       <div class="gears"><i data-g="P">P</i><i data-g="R">R</i><i data-g="N">N</i><i data-g="D">D</i></div>
-      <div class="bat"><div><em id="batf"></em></div><span id="batt">100%</span></div>
+      <div class="bat"><svg id="eico" viewBox="0 0 24 24" aria-hidden="true"></svg><div><em id="batf"></em></div><span id="batt">100%</span></div>
       <div id="street">ul. Basztowa</div>
       <div id="cond" hidden></div>
     </div>
     <div class="signs"><div id="lim">50</div><div id="wx"><svg id="wxi" viewBox="0 0 24 24" aria-hidden="true"></svg><span id="wxt"></span></div></div>
   </section>
+
+  <button id="low" hidden><b id="lowa"></b><span id="lowb"></span></button>
 
   <section id="trip" class="card" hidden>
     <button id="tfold" aria-expanded="false" aria-controls="tbody"><b id="tshort"></b><span id="tmini"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -71,12 +73,13 @@
     <div class="modes" role="group" aria-label="Tryb gry"><button data-mode="taxi">Taxi</button><button data-mode="trade">Handlarz</button></div>
     <p id="saved" hidden>Gra zapisana. Możesz zamknąć tę kartę.</p>
     <div class="start"><button id="play" class="big" disabled>Wczytuję miasto…</button><button id="gTitle" class="big alt">Garaż</button><button id="exitT" class="big alt" hidden>Zamknij grę</button></div>
-    <p class="keys" id="keys">Strzałki lub WASD: jazda. Spacja: ręczny. F: autopilot. M: mapa. C: kamera. H: klakson. R: radio. G: gang. T: taxi albo handel.</p>
+    <p class="keys" id="keys">Strzałki lub WASD: jazda. Spacja: ręczny. F: autopilot. M: mapa. C: kamera. H: klakson. R: radio. B: ładowarki i stacje. G: gang. T: taxi albo handel.</p>
   </div>
 </div>
 
 <div id="bigmap" class="screen" hidden>
   <div class="sheet wide"><header><h2>Mapa</h2><span id="vis"></span><button class="x" data-close="bigmap">Zamknij</button></header>
+    <div id="estat"></div>
     <div id="mapscroll"><div id="mapin"><canvas id="full"></canvas></div></div>
     <p class="hint">Dotknij miejsca, żeby ustawić nawigację. Miejsca odwiedzone mają pełny kolor.</p></div>
 </div>

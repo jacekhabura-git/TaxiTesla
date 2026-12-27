@@ -50,7 +50,7 @@ test('między każdą parą miejsc istnieje ciągła trasa', () => {
 test('zlecenia specjalne prowadzą między istniejącymi miejscami i obejmują każde miejsce', () => {
   const used = new Set(STORIES.flatMap((s) => [s.from, s.to]));
   for (const id of used) assert.ok(POIS.some((p) => p.id === id), id);
-  assert.deepEqual(POIS.filter((p) => !p.trade).map((p) => p.id).filter((id) => !used.has(id)), []);
+  assert.deepEqual(POIS.filter((p) => !p.trade && !(p.fuel && p.id !== 'orlen')).map((p) => p.id).filter((id) => !used.has(id)), []);
 });
 
 test('zadania gangów i trasy wyścigów prowadzą po istniejących ulicach', () => {

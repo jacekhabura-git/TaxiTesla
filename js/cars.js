@@ -135,11 +135,11 @@ export const CAR_COLORS = ['#e9eaec', '#c8ccd0', '#7d8388', '#565d64', '#8f1f24'
 // Pojazdy do wyboru w garażu. need: cargo = kursy z meblami, group = kursy grupowe.
 export const VEHICLES = {
   tesla: { name: 'Tesla', desc: 'Szybka i cicha. Do zwykłych kursów.', price: 0, phys: { len: 4.7, hw: .95, wb: 2.85, top: 44, base: 1, comfort: 1, use: 1, h: 1.45 } },
-  van: { name: 'Dostawczy', desc: 'Mieści szafy i kanapy. Kursy z meblami.', price: 0, cargo: 1, phys: { len: 5.4, hw: 1.02, wb: 3.45, top: 34, base: .78, comfort: 1.1, use: 1.25, h: 2.4 } },
-  skoda: { name: 'Škoda kombi', desc: 'Ciemnosrebrna, z wielkim bagażnikiem. Dobra do handlu.', price: 0, paint: 'Ciemne srebro', phys: { len: 4.85, hw: .94, wb: 2.85, top: 41, base: .92, comfort: .85, use: 1.05, h: 1.5 } },
-  klasyk: { name: 'Mały klasyk', desc: 'Wolny, ale napiwki większe o połowę.', price: 300, tip: 1.5, phys: { len: 3.1, hw: .72, wb: 1.9, top: 27, base: .62, comfort: 1.25, use: .7, h: 1.35 } },
-  suv: { name: 'Rodzinny SUV', desc: 'Miękki. Pasażerowie mniej czują dziury i hamowanie.', price: 600, phys: { len: 4.6, hw: .98, wb: 2.8, top: 42, base: 1.05, comfort: .6, use: 1.15, h: 1.75 } },
-  bus: { name: 'Mikrobus', desc: 'Osiem miejsc. Kursy grupowe płacą więcej.', price: 900, group: 1, phys: { len: 5.6, hw: 1.03, wb: 3.5, top: 36, base: .85, comfort: .95, use: 1.3, h: 2.35 } },
+  van: { name: 'Dostawczy', desc: 'Mieści szafy i kanapy. Kursy z meblami.', price: 0, fuel: 1, cargo: 1, phys: { len: 5.4, hw: 1.02, wb: 3.45, top: 34, base: .78, comfort: 1.1, use: 1.25, h: 2.4 } },
+  skoda: { name: 'Škoda kombi', desc: 'Ciemnosrebrna, z wielkim bagażnikiem. Dobra do handlu.', price: 0, fuel: 1, paint: 'Ciemne srebro', phys: { len: 4.85, hw: .94, wb: 2.85, top: 41, base: .92, comfort: .85, use: 1.05, h: 1.5 } },
+  klasyk: { name: 'Mały klasyk', desc: 'Wolny, ale napiwki większe o połowę.', price: 300, fuel: 1, tip: 1.5, phys: { len: 3.1, hw: .72, wb: 1.9, top: 27, base: .62, comfort: 1.25, use: .7, h: 1.35 } },
+  suv: { name: 'Rodzinny SUV', desc: 'Miękki. Pasażerowie mniej czują dziury i hamowanie.', price: 600, fuel: 1, phys: { len: 4.6, hw: .98, wb: 2.8, top: 42, base: 1.05, comfort: .6, use: 1.15, h: 1.75 } },
+  bus: { name: 'Mikrobus', desc: 'Osiem miejsc. Kursy grupowe płacą więcej.', price: 900, fuel: 1, group: 1, phys: { len: 5.6, hw: 1.03, wb: 3.5, top: 36, base: .85, comfort: .95, use: 1.3, h: 2.35 } },
 };
 const SPEC = {
   skoda: { body: [[-2.42, .82, .42, .86, 1.0, .88], [-2.3, .9, .3, .9, 1.04, .88], [-1.5, .935, .22, .9, 1.02, .86], [-.4, .935, .2, .88, .99, .86], [.8, .935, .21, .86, .97, .84], [1.35, .925, .24, .83, .93, .82], [1.95, .89, .27, .77, .85, .8], [2.28, .8, .32, .68, .76, .8], [2.42, .68, .38, .6, .68, .82]], glass: [[-2.32, .69, .92, 1.0, 1.1, .84], [-1.98, .755, .92, 1.1, 1.4, .8], [-1.1, .785, .92, 1.12, 1.49, .78], [-.2, .79, .92, 1.11, 1.5, .78], [.35, .775, .9, 1.07, 1.41, .78], [.9, .755, .9, 1.0, 1.2, .8], [1.4, .7, .86, .92, .96, .82]], roof: [.98, 1.485, -.95, 1.95], wheels: [-1.42, 1.43], r: .35, wx: .82, lamp: [.62, .72, 2.29, .86, .42], tail: [.63, .92, -2.4, .4, .12], sign: [1.62, -.35], plate: [-2.44, .62, 2.47, .42], wagon: 1 },
